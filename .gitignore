@@ -1,0 +1,17 @@
+# 本机和运行期产物
+.DS_Store
+/out/
+/dist/
+/radar/
+
+# 内嵌 Node 运行时（140 MB 左右，按需 node scripts/fetch-runtime.mjs 生成）
+/runtime/
+
+# 保留随源码发布的曲目索引
+/data/*
+!/data/ids.txt
+!/data/songs-meta.json
+
+# 本机下载的曲绘与生成的证书
+/covers/
+/certs/
