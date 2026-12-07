@@ -15,8 +15,8 @@
 
 `dist/<时间戳>/` 下是打包好的桌面版：macOS 双击 `音游街抓取.app`，Windows 双击
 `音游街抓取-Windows-x64.exe`。程序自带 Node 运行时，打开一个引导窗口，带你走
-「检查环境 → 装根证书 → 登录微信 → 重开小程序 → 抓取 → 出图」。
-产物按运行时间放在程序旁边的 `YYYY-MM-DD_HH-MM-SS/` 目录里。
+「检查环境 → 装根证书 → 登录微信 → 重开小程序 → 抓取 → 生成 HTML 报告」。
+桌面版**只生成 HTML 报告**（含 CSV / 原始快照），不生成 PNG/SVG 图片。产物按运行时间放在程序旁边的 `YYYY-MM-DD_HH-MM-SS/` 目录里。
 
 从源码重打：`node desktop/build.mjs`（详见 [desktop/README.md](desktop/README.md)）。
 

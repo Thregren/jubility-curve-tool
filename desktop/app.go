@@ -950,13 +950,12 @@ func (a *App) renderOutputs(ctx context.Context) {
 	a.mu.Unlock()
 	a.setState(func(s *State) {
 		s.Phase = "rendering"
-		s.Substage = "正在绘制横版看板图"
+		s.Substage = "正在生成透视报告"
 	})
 	a.setProgress(68)
-	a.logf("info", "开始生成看板图")
+	a.logf("info", "开始生成透视报告")
 
-	// 上一轮的 PNG 不能留下来冒充这一轮：Chrome 失败时我们会退回 SVG，
-	// 如果旧 PNG 还在，归档和完成页会显示上一次的图。
+	// 清掉上一轮的 out/，避免旧图/旧报告混进这次归档。
 	outDir := filepath.Join(a.appDir, "out")
 	if strings.HasPrefix(outDir, a.appDir+string(os.PathSeparator)) {
 		_ = os.RemoveAll(outDir)
@@ -966,36 +965,16 @@ func (a *App) renderOutputs(ctx context.Context) {
 		return
 	}
 
-	if err := a.runNode(ctx, "chart.mjs", nil, nil); err != nil {
-		a.logf("warn", "看板图 PNG 没出来，改用 SVG 再试")
-		if err2 := a.runNode(ctx, "chart.mjs", []string{"--svg-only"}, nil); err2 != nil {
-			a.logf("warn", "看板图生成失败：%s", shortError(err2))
-		}
-	}
-	a.setProgress(80)
-
-	a.setState(func(s *State) { s.Substage = "正在排版手机长图" })
-	a.logf("info", "生成手机长图")
-	if err := a.runNode(ctx, "poster.mjs", nil, nil); err != nil {
-		a.logf("warn", "手机长图 PNG 没出来，改用 SVG 再试")
-		if err2 := a.runNode(ctx, "poster.mjs", []string{"--svg-only"}, nil); err2 != nil {
-			a.logf("warn", "手机长图生成失败：%s", shortError(err2))
-		}
-	}
-	a.setProgress(88)
-
 	if ctx.Err() != nil {
 		a.fail("capture", "已取消生成", "可以点「重新生成」继续。")
 		return
 	}
 
-	a.setState(func(s *State) { s.Substage = "正在生成透视报告" })
-	a.logf("info", "生成透视报告")
 	if err := a.runNode(ctx, "report.mjs", []string{"--no-open"}, nil); err != nil {
-		a.fail("render", "透视报告没有生成成功", "如果只是图片失败，可以点「只重新生成」；报告失败通常是有记录字段异常，请把日志发出来。")
+		a.fail("render", "透视报告没有生成成功", "报告失败通常是有记录字段异常，请把日志发出来。")
 		return
 	}
-	a.setProgress(96)
+	a.setProgress(92)
 
 	a.setState(func(s *State) { s.Substage = "正在把产物归档到时间目录" })
 	out, err := a.archiveOutput(started)
@@ -1126,16 +1105,6 @@ func collectOutputFiles(dir string) []OutputFile {
 		files = append(files, OutputFile{Name: name, Label: label, Kind: kind, Size: st.Size()})
 	}
 	add("report.html", "透视报告", "html")
-	if _, err := os.Stat(filepath.Join(dir, "jubility-curve.png")); err == nil {
-		add("jubility-curve.png", "横版看板图", "image")
-	} else {
-		add("jubility-curve.svg", "横版看板图（SVG）", "image")
-	}
-	if _, err := os.Stat(filepath.Join(dir, "mobile-poster.png")); err == nil {
-		add("mobile-poster.png", "手机长图", "image")
-	} else {
-		add("mobile-poster.svg", "手机长图（SVG）", "image")
-	}
 	pivot := filepath.Join(dir, "pivot")
 	if entries, err := os.ReadDir(pivot); err == nil {
 		n := 0
@@ -1187,11 +1156,10 @@ func readmeText(a *App, stats *DataInfo, started time.Time) string {
 文件说明
 ----------------------------------------
 report.html          透视报告，双击用浏览器打开；数据、样式、字体都在里面，断网也能看
-jubility-curve.png   横版看板图（电脑上看的全景）
-jubility-curve.svg   同上的矢量版
-mobile-poster.png    手机长图（发微信 / 存相册；没有 PNG 时是同名 .svg）
 pivot/               明细、谱面库、best60 和常用交叉表，Excel / Numbers 直接开
 data/records.json    这次抓取的原始快照，以后想重算可以用
+data/player.json     玩家资料（昵称/roleid/原始响应）
+data/avatar.*        玩家头像
 
 关于系统改动
 ----------------------------------------

@@ -2,11 +2,11 @@
 
 `desktop/` 是给「不装 Node、只想双击跟着步骤走」的人用的宿主：
 
-- **一个可执行文件**：Go 宿主 + 内嵌 Node 22 运行时 + 完整抓取/出图脚本 + 字体。
+- **一个可执行文件**：Go 宿主 + 内嵌 Node 22 运行时 + 完整抓取/报告脚本 + 字体。
 - **引导式窗口**：本地起一个 HTTP 服务，用 Chrome/Edge 的 app 模式打开无地址栏窗口；
-  依次带你「检查环境 → 装证书 → 登录微信 → 重开小程序 → 抓取 → 出图」。
-- **产物按时间归档**：每次运行在程序旁边创建 `YYYY-MM-DD_HH-MM-SS/`，里面是报告、两张图、CSV 和原始快照。
-- **玩家昵称与头像**：抓取开始时额外请求 `player_info`，头像下载到 `state/avatar.*`，嵌进报告、看板和手机长图。
+  依次带你「检查环境 → 装证书 → 登录微信 → 重开小程序 → 抓取 → 生成 HTML 报告」。
+- **产物按时间归档**：每次运行在程序旁边创建 `YYYY-MM-DD_HH-MM-SS/`，里面是 `report.html`、CSV、原始快照和玩家资料。
+- **玩家昵称与头像**：抓取开始时额外请求 `player_info`，头像下载到 `state/avatar.*`，直接嵌进 `report.html` 顶部。
 
 ## 构建
 
@@ -105,7 +105,7 @@ dist/<时间戳>/
 - [ ] `--status-json` 能读到 Node 22 和证书/代理状态
 - [ ] `fetch.mjs --ca-only` 装完证书，`--status-json` 的 `cert.installed` 为 true
 - [ ] `fetch.mjs --ca-uninstall` 后 `cert.installed` 为 false
-- [ ] 用一份合成 `state/records.json` + `player.json`/头像点「重新生成」：报告/看板/长图都带昵称和头像
+- [ ] 用一份合成 `state/records.json` + `player.json`/头像点「重新生成」：`report.html` 顶部带昵称和头像，且不再生成 PNG/SVG
 - [ ] 产物 `data/` 里有 `player.json` 和 `avatar.*`
-- [ ] 产物按 `YYYY-MM-DD_HH-MM-SS` 命名，且不会混入上一轮的旧 PNG
+- [ ] 产物按 `YYYY-MM-DD_HH-MM-SS` 命名，且不会混入上一轮的旧文件
 - [ ] 抓取取消/退出后 `networksetup -getautoproxyurl Wi-Fi` 回到 `Enabled: No`

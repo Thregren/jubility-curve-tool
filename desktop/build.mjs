@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
 const DESKTOP = import.meta.dirname;
@@ -99,7 +100,7 @@ function stagePayload(plat) {
   rm(stage);
   fs.mkdirSync(stage, { recursive: true });
 
-  for (const f of ['fetch.mjs', 'chart.mjs', 'poster.mjs', 'report.mjs']) {
+  for (const f of ['fetch.mjs', 'report.mjs']) {
     fs.copyFileSync(path.join(ROOT, f), path.join(stage, f));
   }
   copyDir(path.join(ROOT, 'lib'), path.join(stage, 'lib'));
@@ -200,7 +201,7 @@ ${mac ? `1. 双击「音游街抓取.app」。如果 macOS 提示「无法验证
 2. 程序会打开一个操作窗口，跟着窗口里的步骤走。`}
 
 【每一步做什么】
-  1. 准备      检查证书、代理、微信和出图浏览器
+  1. 准备      检查证书、代理、微信和浏览器
   2. 信任证书  第一次用需要装一次根证书（系统会弹授权窗口）
   3. 登录微信  确认微信已登录、VPN 已停止、小程序能打开
   4. 重开小程序 完全关掉「音游街」再重新打开，点开任意曲目详情
@@ -209,10 +210,10 @@ ${mac ? `1. 双击「音游街抓取.app」。如果 macOS 提示「无法验证
 
 【产物】
   report.html          透视报告（双击打开，断网也能看；含玩家昵称和头像）
-  jubility-curve.png   横版看板图
-  mobile-poster.png    手机长图
   pivot/*.csv          明细 / 谱面库 / best60 / 交叉表
   data/records.json    原始快照
+  data/player.json     玩家资料（昵称/roleid/原始响应）
+  data/avatar.*        玩家头像
 
 【注意】
 - 抓取那几分钟不要动小程序：登录 token 只活十几分钟。
@@ -246,8 +247,10 @@ async function main() {
     fs.mkdirSync(platDir, { recursive: true });
 
     if (cfg.goos === 'darwin') {
-      const app = path.join(platDir, '音游街抓取.app');
-      rm(app);
+      // 在 /tmp 里组装/签名/压 zip：工作区在 iCloud/FileProvider 下，
+      // 系统会不断给 .app 加 FinderInfo，codesign --strict 会因此失败。
+      const work = fs.mkdtempSync(path.join(os.tmpdir(), 'yyj-app-'));
+      const app = path.join(work, '音游街抓取.app');
       const macos = path.join(app, 'Contents', 'MacOS');
       const res = path.join(app, 'Contents', 'Resources');
       fs.mkdirSync(macos, { recursive: true });
@@ -292,8 +295,12 @@ async function main() {
       const zip = path.join(platDir, '音游街抓取-' + cfg.zip + '.zip');
       try { fs.unlinkSync(zip); } catch {}
       run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--keepParent', app, zip]);
+      const finalApp = path.join(platDir, '音游街抓取.app');
+      rm(finalApp);
+      run('ditto', ['--norsrc', '--noextattr', app, finalApp]);
       log('  打包：' + path.basename(zip) + '（' + (fs.statSync(zip).size / 1048576).toFixed(1) + ' MB）');
       sums.push([path.relative(distDir, zip), sha256(zip)]);
+      fs.rmSync(work, { recursive: true, force: true });
     } else {
       const exe = path.join(platDir, '音游街抓取-' + cfg.zip + '.exe');
       fs.copyFileSync(bin, exe);

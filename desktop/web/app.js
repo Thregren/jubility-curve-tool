@@ -157,12 +157,12 @@
       <div class="eyebrow">JUBILITY DATA · 只在本机处理</div>
       <h1>把「音游街」的游玩记录<br>变成一张能看的成绩单</h1>
       <p class="lead">程序会临时接管系统代理，截取一次小程序登录态，然后直接向服务器要你自己的记录：
-      横版看板、手机长图、可交互透视网页和 CSV，全部落在本机。</p>
+      可交互透视网页、CSV 和原始快照，全部落在本机。</p>
 
       ${checking ? `
         <div class="notice info" role="status">
           <span class="ico"><span class="spinner" style="width:11px;height:11px;border-width:2px"></span></span>
-          <div><strong>正在检查本机环境</strong><br>查看证书、系统代理、微信和出图浏览器…</div>
+          <div><strong>正在检查本机环境</strong><br>查看证书、系统代理、微信和浏览器…</div>
         </div>` : ''}
 
       ${failed ? `
@@ -173,8 +173,8 @@
 
       ${!checking && !failed ? `
         <div class="grid three" style="margin-top:22px">
-          ${featureCard('看板 + 长图', '一张横版全景、一张手机竖版长图，自动带 best60 曲线与逐日明细。')}
-          ${featureCard('可交互透视板', '单个离线 HTML：交叉表、best60 逐槽、目标规划、谱面库。')}
+          ${featureCard('单个 HTML 报告', '双击即看，数据、样式、字体、玩家头像都内嵌，断网也能用。')}
+          ${featureCard('交叉表与 best60', '行/列/度量随便换，best60 逐槽拆解、目标规划和谱面库都在里面。')}
           ${featureCard('Excel 能开的表', 'pivot/ 下有明细、谱面库、best60 和常用交叉表。')}
         </div>` : ''}
 
@@ -272,7 +272,7 @@
         <div class="status-row"><span class="label">微信进程</span><span class="value ${wx ? 'ok' : 'warn'}">${wx ? '检测到在运行' : '没检测到，请先打开微信'}</span></div>
         <div class="status-row"><span class="label">根证书</span><span class="value ${s.env.cert && s.env.cert.installed ? 'ok' : 'warn'}">${s.env.cert && s.env.cert.installed ? '已信任' : '未信任'}</span></div>
         <div class="status-row"><span class="label">系统代理</span><span class="value">${esc((s.env.proxy && s.env.proxy.text) || '未接管')}</span></div>
-        <div class="status-row"><span class="label">出图引擎</span><span class="value">${esc(s.env.browser || (s.env.quickLook ? '系统 Quick Look' : '未找到浏览器'))}</span></div>
+        <div class="status-row"><span class="label">界面浏览器</span><span class="value">${esc(s.env.browser || (s.env.quickLook ? '系统 Quick Look' : '未找到浏览器'))}</span></div>
         <div class="status-row wide"><span class="label">VPN / 代理覆盖</span><span class="value ${foreign ? 'warn' : 'ok'}">${foreign ? esc(s.env.proxy.foreignText || '检测到第三方代理') : '没有'}</span></div>
       </div>
 
@@ -426,7 +426,7 @@
         先停止 Shadowrocket / Tailscale / Clash，再点「取消抓取」重来。</div></div>` : token ? `
         <div class="notice ok" style="margin-top:20px"><span class="ico">✓</span>
         <div><strong>已截到登录态，微信那边可以退出去了</strong><br>
-        剩下的抓取和出图全自动，不要关闭这个窗口。token 十几分钟就会换，抓取期间别去动小程序。</div></div>` : `
+        剩下的抓取和生成报告全自动，不要关闭这个窗口。token 十几分钟就会换，抓取期间别去动小程序。</div></div>` : `
         <div class="notice info" style="margin-top:20px"><span class="ico">i</span>
         <div><strong>现在去微信里操作</strong><br>
         打开「音游街 → 音乐魔方」，点开任意一首曲目的详情页。程序会在下方实时显示进度。</div></div>`}
@@ -485,9 +485,6 @@
     const out = s.output;
     const stats = (out && out.stats) || s.env.data || {};
     const files = (out && out.files) || [];
-    const png = files.some((f) => f.name === 'jubility-curve.png');
-    const poster = files.some((f) => f.name === 'mobile-poster.png');
-    const stamp = Date.now();
     return `
     <div class="panel">
       <div class="done-hero">
@@ -512,16 +509,6 @@
           <code title="${esc(out.dir)}">${esc(out.dir)}</code>
           <button class="icon-btn" data-copy="${esc(out.dir)}">复制</button>
           <button class="icon-btn" data-action="open-folder">打开</button>
-        </div>` : ''}
-
-      ${(png || poster) ? `
-        <div class="previews">
-          ${png ? `<a class="preview" href="/asset/jubility-curve.png?v=${stamp}" target="_blank" rel="noreferrer">
-            <div class="shot"><img src="/asset/jubility-curve.png?v=${stamp}" alt="横版看板图"></div>
-            <div class="cap"><span>横版看板</span><span>点击看大图</span></div></a>` : ''}
-          ${poster ? `<a class="preview" href="/asset/mobile-poster.png?v=${stamp}" target="_blank" rel="noreferrer">
-            <div class="shot"><img src="/asset/mobile-poster.png?v=${stamp}" alt="手机长图"></div>
-            <div class="cap"><span>手机长图</span><span>点击看大图</span></div></a>` : ''}
         </div>` : ''}
 
       <div class="files">
@@ -556,10 +543,9 @@
 
   function fileCard(f) {
     const ext = (f.name.split('.').pop() || '').toLowerCase();
-    const badge = f.kind === 'csv' ? 'CSV' : ext === 'html' ? 'HTML' : f.kind === 'image' ? 'PNG' : ext === 'json' ? 'JSON' : ext.toUpperCase();
+    const badge = f.kind === 'csv' ? 'CSV' : ext === 'html' ? 'HTML' : ext === 'json' ? 'JSON' : ext.toUpperCase();
     let attrs = '';
     if (f.kind === 'html') attrs = 'href="/asset/report.html" target="_blank" rel="noreferrer"';
-    else if (f.kind === 'image') attrs = `href="/asset/${encodeURIComponent(f.name)}" target="_blank" rel="noreferrer"`;
     else attrs = 'href="#" data-action="open-folder"';
     const meta = f.count ? `${f.count} 个文件` : fmtSize(f.size);
     return `<a class="file" ${attrs}>
