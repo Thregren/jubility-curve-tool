@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fontFaceCss, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
+import { loadPlayer } from './lib/player.mjs';
 import { DEFAULT_THEME, THEMES, reportThemeCss } from './lib/report-themes.mjs';
 import {
   DIFF_NAME, GRADE_TABLE, TOP_N,
@@ -26,7 +27,8 @@ import {
 } from './lib/model.mjs';
 
 const HERE = import.meta.dirname;
-const DATA_FILE = path.join(HERE, 'data', 'records.json');
+const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
+const DATA_FILE = path.join(STATE_DIR, 'records.json');
 const OUT_DIR = path.join(HERE, 'out');
 const PIVOT_DIR = path.join(OUT_DIR, 'pivot');
 const OUT_HTML = path.join(OUT_DIR, 'report.html');
@@ -235,6 +237,7 @@ function renderHtml(m, meta, opts) {
   const d = m.dayModel.daily;
   const last = d.at(-1);
   const first = d[0];
+  const player = m.player || { name: '音游街玩家', initials: '街', avatar: '' };
   const cand = m.candidates.slice(0, 15);
   const marginal = m.marginal.slice(0, 15);
   const weakness = m.weakness;
@@ -300,7 +303,7 @@ function renderHtml(m, meta, opts) {
 <html lang="zh-CN" data-theme="${DEFAULT_THEME}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>音游街 游玩 & jubility 透视 · ${esc(last.date)}</title>
+<title>音游街 · ${esc(player.name)} · 游玩报告</title>
 <style>${reportThemeCss()}\n${css}</style>
 <style id="embedded-fonts"></style>
 <script data-themes="${esc(JSON.stringify(themeLabels))}">${themeControl}</script>
@@ -329,6 +332,12 @@ function renderHtml(m, meta, opts) {
 
   <header class="masthead">
     <div>
+      <div class="player-strip">
+        ${player.avatar
+          ? `<img class="player-avatar" src="${player.avatar}" alt="${esc(player.name)} 的头像">`
+          : `<span class="player-avatar" aria-hidden="true">${esc(player.initials || '街')}</span>`}
+        <div class="player-meta"><small>玩家</small><strong>${esc(player.name)}</strong></div>
+      </div>
       <h1>游玩报告</h1>
       <div class="period">${first.date} — ${last.date}</div>
       <div class="sub">${intc(m.rows.length)} 次游玩 · ${m.chartTable.length} 张谱面 · ${new Set(m.rows.map((r) => r.sid)).size} 首曲目 · ${d.length} 个游玩日</div>
@@ -760,6 +769,7 @@ function exportCsv(m, meta) {
   const h = m.habits;
   const md = [];
   md.push('# 音游街 游玩 & jubility 摘要', '');
+  md.push('- 玩家：' + ((m.player && m.player.name) || '音游街玩家') + ((m.player && m.player.roleid) ? '（roleid ' + m.player.roleid + '）' : ''));
   md.push('- 快照：' + ((meta.fetchedAt || '').slice(0, 19).replace('T', ' ') || '未知'));
   md.push('- 记录：' + m.rows.length + ' 条（其中 ' + m.rows.filter((r) => !r.valid).length + ' 条 0 分只计次数）');
   md.push('- 谱面：' + m.chartTable.length + ' 张 / 曲目 ' + new Set(m.rows.map((r) => r.sid)).size + ' 首');
@@ -798,13 +808,14 @@ function main() {
     process.exit(1);
   }
   const raw = JSON.parse(fs.readFileSync(opts.data, 'utf8'));
-  const metaDir = path.join(HERE, 'data');
+  const metaDir = STATE_DIR;
   let meta = {};
   try { meta = JSON.parse(fs.readFileSync(path.join(metaDir, 'fetch-meta.json'), 'utf8')); } catch {}
   const songMeta = loadMeta(HERE, { fs, path });
   const rows = normalize(raw, songMeta);
   if (!rows.length) { console.error('快照里没有可用记录'); process.exit(1); }
   const m = buildModel(rows, songMeta);
+  m.player = loadPlayer(STATE_DIR);
   // 报告里要用的两张表在模型里已经有，这里补一个零分统计
   m.zeroCount = rows.filter((r) => !r.valid).length;
 

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { TOP_N, CUT_DATE, loadMeta, normalize, buildModel, DIFF_NAME } from './lib/model.mjs';
 import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
+import { loadPlayer } from './lib/player.mjs';
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 if (nodeMajor < 20 || (nodeMajor === 20 && nodeMinor < 11)) {
@@ -23,7 +24,8 @@ if (nodeMajor < 20 || (nodeMajor === 20 && nodeMinor < 11)) {
 }
 
 const HERE = import.meta.dirname;
-const DATA = path.join(HERE, 'data', 'records.json');
+const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
+const DATA = path.join(STATE_DIR, 'records.json');
 const OUT_DIR = path.join(HERE, 'out');
 const OUT_PNG = path.join(OUT_DIR, 'jubility-curve.png');
 const OUT_SVG = path.join(OUT_DIR, 'jubility-curve.svg');
@@ -126,11 +128,21 @@ function header(parts, model) {
   const d = model.dayModel.daily;
   const last = d[d.length - 1];
   const first = d[0];
-  const x = PAD + 38;
+  const player = model.player || {};
+  const x = PAD + 38 + 78;
   parts.push(RECT(PAD, 46, W - PAD * 2, 174, { fill: 'url(#masthead)', rx: 26 }));
-  parts.push(T(x, 92, '音游街 / 音乐魔方', { size: 20, fill: '#b7c8ea', ls: 1 }));
-  parts.push(T(x, 148, '游玩与 jubility', { size: 49, weight: 700, fill: PAPER }));
-  parts.push(T(x, 188, first.date + ' — ' + last.date, { size: 19, fill: '#cbd9f3' }));
+  parts.push(CIRCLE(112, 116, 34, { fill: '#2b4a86', stroke: '#8fa8d6', sw: 1.5 }));
+  if (player.avatar) {
+    parts.push('<image x="78" y="82" width="68" height="68" preserveAspectRatio="xMidYMid slice"'
+      + ' href="' + player.avatar + '" clip-path="url(#avatar-clip)"/>');
+    parts.push('<circle cx="112" cy="116" r="34" fill="none" stroke="#8fa8d6" stroke-width="1.5"/>');
+  } else {
+    parts.push(T(112, 126, player.initials || '街', { size: 26, weight: 700, fill: PAPER, anchor: 'middle' }));
+  }
+  parts.push(T(x, 86, '音游街 / 音乐魔方', { size: 17, fill: '#b7c8ea', ls: 1 }));
+  if (player.name) parts.push(T(x, 124, player.name, { size: 27, weight: 700, fill: PAPER }));
+  parts.push(T(x, 172, '游玩与 jubility', { size: 40, weight: 700, fill: PAPER }));
+  parts.push(T(x, 206, first.date + ' — ' + last.date, { size: 17, fill: '#cbd9f3' }));
 
   const metrics = [
     ['当前 best60', f1(last.total), '较首日 ' + (last.total >= first.total ? '+' : '') + f1(last.total - first.total)],
@@ -626,7 +638,8 @@ function render(model) {
   const H = tableTop + 110 + tableRows * 35 + 64;
   const parts = [
     '<defs><linearGradient id="masthead"><stop stop-color="' + NAVY + '"/><stop offset="1" stop-color="#233e77"/></linearGradient>'
-      + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a7c0ff" stop-opacity=".66"/><stop offset="1" stop-color="#edf3ff" stop-opacity=".3"/></linearGradient></defs>',
+      + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a7c0ff" stop-opacity=".66"/><stop offset="1" stop-color="#edf3ff" stop-opacity=".3"/></linearGradient>'
+      + '<clipPath id="avatar-clip"><circle cx="112" cy="116" r="34"/></clipPath></defs>',
     RECT(0, 0, W, H, { fill: BG }),
   ];
   const card = (x, y, w, h) => parts.push(RECT(x, y, w, h, { fill: PAPER, stroke: RULE, rx: 23 }));
@@ -671,8 +684,9 @@ function loadModel(dataFile) {
   const rows = normalize(raw, meta);
   if (!rows.length) { console.error('数据快照里没有可用记录'); process.exit(1); }
   const m = buildModel(rows, meta);
+  m.player = loadPlayer(STATE_DIR);
   let fetchedAt = '';
-  try { fetchedAt = JSON.parse(fs.readFileSync(path.join(HERE, 'data', 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
+  try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
   m.meta = { fetchedAt, records: raw.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
   return m;
 }

@@ -12,9 +12,11 @@ import path from 'node:path';
 import { DIFF_NAME, LV_BANDS, loadMeta, normalize, buildModel } from './lib/model.mjs';
 import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
+import { loadPlayer } from './lib/player.mjs';
 
 const HERE = import.meta.dirname;
-const DATA = path.join(HERE, 'data', 'records.json');
+const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
+const DATA = path.join(STATE_DIR, 'records.json');
 const OUT_DIR = path.join(HERE, 'out');
 const OUT_PNG = path.join(OUT_DIR, 'mobile-poster.png');
 const OUT_SVG = path.join(OUT_DIR, 'mobile-poster.svg');
@@ -114,7 +116,17 @@ function render(model) {
 
   // 封面与两个榜池
   parts.push(RECT(28, 28, W - 56, 422, { fill: 'url(#cover)', rx: 32 }));
-  parts.push(T(PAD, 91, '音游街 / 音乐魔方', { size: 24, fill: '#b7c8ea' }));
+  const player = model.player || {};
+  parts.push(CIRCLE(94, 96, 34, { fill: '#2b4a86', stroke: '#8fa8d6', sw: 1.5 }));
+  if (player.avatar) {
+    parts.push('<image x="60" y="62" width="68" height="68" preserveAspectRatio="xMidYMid slice"'
+      + ' href="' + player.avatar + '" clip-path="url(#cover-avatar)"/>');
+    parts.push('<circle cx="94" cy="96" r="34" fill="none" stroke="#8fa8d6" stroke-width="1.5"/>');
+  } else {
+    parts.push(T(94, 106, player.initials || '街', { size: 26, weight: 700, fill: PAPER, anchor: 'middle' }));
+  }
+  parts.push(T(PAD + 82, 78, '音游街 / 音乐魔方', { size: 17, fill: '#b7c8ea' }));
+  parts.push(T(PAD + 82, 110, player.name || '音游街玩家', { size: 24, weight: 700, fill: PAPER }));
   parts.push(T(PAD, 160, 'jubility 游玩报告', { size: 53, weight: 700, fill: PAPER }));
   parts.push(T(PAD, 207, first.date + ' — ' + last.date, { size: 23, fill: '#cbd9f3' }));
   parts.push(T(PAD, 275, '当前 best60', { size: 21, fill: '#cbd9f3' }));
@@ -348,7 +360,8 @@ function render(model) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H
     + '" font-family="' + SANS + '">' + svgFontStyle(drawing)
     + '<defs><linearGradient id="cover"><stop stop-color="' + NAVY + '"/><stop offset="1" stop-color="#233e77"/></linearGradient>'
-    + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#adc4ff" stop-opacity=".68"/><stop offset="1" stop-color="#edf3ff" stop-opacity=".3"/></linearGradient></defs>'
+    + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#adc4ff" stop-opacity=".68"/><stop offset="1" stop-color="#edf3ff" stop-opacity=".3"/></linearGradient>'
+    + '<clipPath id="cover-avatar"><circle cx="94" cy="96" r="34"/></clipPath></defs>'
     + RECT(0, 0, W, H, { fill: PAPER }) + drawing + '</svg>';
   return { svg, width: W, height: H };
 }
@@ -363,8 +376,9 @@ function loadModel(dataFile) {
   const rows = normalize(raw, meta);
   if (!rows.length) { console.error('数据快照里没有可用记录'); process.exit(1); }
   const m = buildModel(rows, meta);
+  m.player = loadPlayer(STATE_DIR);
   let fetchedAt = '';
-  try { fetchedAt = JSON.parse(fs.readFileSync(path.join(HERE, 'data', 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
+  try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
   m.meta = { fetchedAt, records: raw.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
   return m;
 }

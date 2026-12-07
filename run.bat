@@ -50,7 +50,7 @@ if not exist report.mjs goto NOFILES
 if "%CHART_ONLY%%REPORT_ONLY%"=="00" (
   echo [1/4] 抓数据
   echo   接下来请在微信里打开「音游街 - 音乐魔方」，点开任意曲目详情。
-  echo   截到登录态后这里会提示「已截到登录态」并开始抓取（约 2-4 分钟）。
+  echo   截到登录态后这里会提示「已截到登录态」并开始抓取（约 1-3 分钟）。
   echo   抓取期间请不要关闭这个窗口。
   echo.
   call "%NODE_EXE%" fetch.mjs%FETCH_ARGS%

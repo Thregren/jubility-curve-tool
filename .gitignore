@@ -15,3 +15,7 @@
 # 本机下载的曲绘与生成的证书
 /covers/
 /certs/
+
+# 桌面版构建中间物
+/desktop/.build/
+/desktop/payload.zip

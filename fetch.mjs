@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import https from 'node:https';
+import http from 'node:http';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import net from 'node:net';
@@ -19,6 +20,8 @@ import { createSysProxy, restoreFromBackup, describePlatform, platform } from '.
 import { createRootCA } from './lib/cacert.mjs';
 import { ensureCertFiles, certsPresent } from './lib/certgen.mjs';
 import { findBrowser, hasQuickLook } from './lib/browser.mjs';
+import { emit } from './lib/progress.mjs';
+import { extractProfile } from './lib/player.mjs';
 
 // 版本闸门：脚本用到 import.meta.dirname（Node 20.11 起才有），太旧的版本给句人话
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
@@ -38,16 +41,22 @@ const MITM_PORT = 8899;
 // 上游代理（clash 之类）。原版写死 127.0.0.1:7897；这里默认自动探测，
 // 找不到就 null（其余流量直连），显式 --upstream none 也是直连。
 let UPSTREAM = null;
-const CERT_DIR = path.join(import.meta.dirname, 'certs');
+// GUI 宿主会把证书放到固定的用户数据目录（YYJ_CERT_DIR），这样升级程序版本、
+// 重新解包 payload 都不会让已经装进信任区的根证书失效。
+const CERT_DIR = process.env.YYJ_CERT_DIR || path.join(import.meta.dirname, 'certs');
 const CA_FILE = path.join(CERT_DIR, 'ca.crt');
 const PROBE_CERT = path.join(CERT_DIR, HOST + '.crt');
 const BOUND = new Date('2026-06-30T00:00:00+08:00').getTime() / 1000;
 const TYPE = 2;
 const HERE = import.meta.dirname;
+// 运行期数据放稳定目录（GUI 会注入 YYJ_STATE_DIR），这样升级程序、换 payload 目录时
+// 代理快照和上次抓取快照都还在，--restore 不会因为找不到快照把系统代理留在半路。
+const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
 const SONGS = path.join(HERE, 'data', 'songs-meta.json');
-const META = path.join(HERE, 'data', 'fetch-meta.json');
-const RECORDS = path.join(HERE, 'data', 'records.json');
-const PROXY_BACKUP = path.join(HERE, 'data', '.sysproxy-backup.json');
+const META = path.join(STATE_DIR, 'fetch-meta.json');
+const RECORDS = path.join(STATE_DIR, 'records.json');
+const PLAYER = path.join(STATE_DIR, 'player.json');
+const PROXY_BACKUP = path.join(STATE_DIR, '.sysproxy-backup.json');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- 命令行参数 ----
@@ -56,6 +65,7 @@ function parseArgs(argv) {
     token: '', caOnly: false, restore: false, help: false,
     noCa: false, caUninstall: false, proxyMode: '', upstream: undefined,
     mitmPort: 0, pacPort: 0, services: [], allServices: false, waitSeconds: 0, doctor: false,
+    statusJson: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -72,6 +82,7 @@ function parseArgs(argv) {
       case '--token': o.token = val(); break;
       case '--restore': o.restore = true; break;
       case '--doctor': o.doctor = true; break;
+      case '--status-json': o.statusJson = true; break;
       case '--ca-only': o.caOnly = true; break;
       case '--ca-uninstall': o.caUninstall = true; break;
       case '--no-ca': o.noCa = true; break;
@@ -98,6 +109,7 @@ function printHelp() {
     '  --token <t>       直接用现成 token 抓，跳过截包',
     '  --restore         按快照还原上次没还原完的系统代理后退出',
     '  --doctor          体检：把 node/证书/代理/上游/浏览器/数据 各环节状态打出来',
+    '  --status-json     输出一行 @@YYJ@@ 前缀的 JSON 状态（GUI 用）',
     '  --ca-only         只检查（缺了会装）根证书，不抓数据',
     '  --ca-uninstall    撤销本工具装的根证书',
     '  --no-ca           跳过根证书检查（你自己保证微信信任这张 CA）',
@@ -187,6 +199,7 @@ async function takeOverSystemProxy() {
   if (sysproxy.applied) return;
   await sysproxy.capture();
   if (sysproxy.targets.length) console.log('  改动的网络服务：' + sysproxy.targets.join('、'));
+  emit('proxy', { phase: 'on', mode: activeOpts.proxyMode || 'pac', targets: sysproxy.targets || [] });
 }
 
 // 只用还原一次，避免截到 token 后已还原、最后又写回残留值
@@ -198,6 +211,7 @@ function releaseSystemProxy(quiet) {
   try {
     cur.release();
     if (!quiet) console.log('  已还原系统代理设置');
+    emit('proxy', { phase: 'off' });
   } catch (e) {
     console.error('  !! ' + e.message);
     console.error('  !! 之后可以跑：node fetch.mjs --restore');
@@ -212,6 +226,24 @@ process.on('exit', cleanup);
 process.on('SIGINT', () => { cleanup(); process.exit(130); });
 process.on('SIGTERM', () => { cleanup(); process.exit(143); });
 process.on('SIGHUP', () => { cleanup(); process.exit(129); });
+
+// GUI 宿主被任务管理器强杀 / 崩溃时，父进程持有的 stdin 写端会关闭。
+// 这里收到 EOF 就赶紧还原系统代理再退出，避免 node 成了孤儿还占着 PAC。
+if (process.env.YYJ_PARENT_WATCH === '1') {
+  try {
+    process.stdin.resume();
+    let leaving = false;
+    const bye = () => {
+      if (leaving) return;
+      leaving = true;
+      cleanup();
+      process.exit(0);
+    };
+    process.stdin.on('end', bye);
+    process.stdin.on('close', bye);
+    process.stdin.on('error', bye);
+  } catch { /* 没有 stdin 就算了 */ }
+}
 
 // 微信在不在跑：macOS 上先提一句，省得人对着空窗口干等
 function wechatHint() {
@@ -277,7 +309,7 @@ async function doctor(opts) {
     '，' + pp + (await probePort(pp) ? ' 已被占用' : ' 空闲'));
   const browser = findBrowser();
   console.log('  出图渲染器：' + (browser || (hasQuickLook() ? 'Quick Look（系统自带）' : '没有可用渲染器（先装 Chrome）')));
-  console.log('  微信进程：' + (() => { try { execFileSync('pgrep', ['-x', 'WeChat'], { stdio: 'ignore' }); return '在跑'; } catch { return '没在跑'; } })());
+  console.log('  微信进程：' + wechatRunning());
   try {
     const m = JSON.parse(fs.readFileSync(META, 'utf8'));
     console.log('  数据快照：' + m.records + ' 条 / ' + m.charts + ' 谱面 / ' + m.days + ' 个游玩日（' + m.first + ' ~ ' + m.last + '）');
@@ -286,20 +318,184 @@ async function doctor(opts) {
   }
 }
 
+// 微信在不在跑（Windows 上新版客户端叫 Weixin.exe，旧版叫 WeChat.exe）
+function wechatRunning() {
+  try {
+    if (platform === 'darwin') {
+      execFileSync('pgrep', ['-x', 'WeChat'], { stdio: 'ignore' });
+      return true;
+    }
+    if (platform === 'win32') {
+      const out = execFileSync('tasklist', ['/FI', 'IMAGENAME eq WeChat.exe', '/NH'], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+      });
+      if (/WeChat\.exe/i.test(out)) return true;
+      const out2 = execFileSync('tasklist', ['/FI', 'IMAGENAME eq Weixin.exe', '/NH'], {
+        encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+      });
+      return /Weixin\.exe/i.test(out2);
+    }
+  } catch {}
+  return false;
+}
+
+// GUI 的环境检查：只读，不接管代理、不改信任区。
+// 没有证书时**不生成**（生成是安装那一步的事），只汇报现状。
+async function statusJson() {
+  const out = {
+    node: process.versions.node,
+    platform: process.platform,
+    arch: process.arch,
+    platformText: describePlatform(),
+    certDir: CERT_DIR,
+    cert: { present: false, installed: false, desc: '还没有生成证书' },
+    proxy: { text: '', staleBackup: fs.existsSync(PROXY_BACKUP) },
+    ports: { mitmBusy: false, pacBusy: false, mitm: MITM_PORT, pac: PAC_PORT },
+    browser: '',
+    quickLook: hasQuickLook(),
+    wechat: wechatRunning(),
+    data: null,
+  };
+  try {
+    out.cert.present = certsPresent(CERT_DIR);
+    if (out.cert.present) {
+      const ca = makeCA();
+      out.cert.installed = ca.isInstalled();
+      out.cert.desc = ca.describe();
+    }
+  } catch (e) {
+    out.cert.error = e.message;
+  }
+  try {
+    const sp = createSysProxy({
+      mode: 'pac', mitmPort: MITM_PORT, pacPort: PAC_PORT, upstream: null,
+      services: [], allServices: false, backupFile: PROXY_BACKUP, log: () => {},
+    });
+    out.proxy.text = sp.statusText ? sp.statusText() : '';
+  } catch (e) {
+    out.proxy.error = e.message;
+  }
+  const ov = proxyOverride();
+  out.proxy.foreign = ov.active;
+  out.proxy.foreignText = ov.text;
+  out.proxy.foreignKind = ov.kind;
+  out.ports.mitmBusy = await probePort(MITM_PORT);
+  out.ports.pacBusy = await probePort(PAC_PORT);
+  const browser = findBrowser();
+  out.browser = browser || '';
+  try {
+    const m = JSON.parse(fs.readFileSync(META, 'utf8'));
+    out.data = {
+      records: m.records, charts: m.charts, days: m.days, first: m.first, last: m.last,
+      fetchedAt: m.fetchedAt || '', detailFailed: m.detailFailed ?? null,
+    };
+  } catch {}
+  fs.writeSync(1, '@@YYJ@@' + JSON.stringify({ type: 'status', status: out }) + '\n');
+}
+
+// 系统代理是否被 VPN / 第三方代理接管。
+//
+// 这是这套工具最容易踩的坑：VPN（Shadowrocket / Tailscale / Clash 的 Network Extension）
+// 会在系统层下发自己的代理，networksetup 改 Wi-Fi 的 PAC 完全不生效，表现就是
+// 「一条连接都收不到」。networksetup 只能看到单个网络服务，scutil --proxy 才是生效值。
+function proxyOverride() {
+  const ours = `http://127.0.0.1:${PAC_PORT}/commands/pac`;
+  if (platform === 'darwin') {
+    let out = '';
+    try {
+      out = execFileSync('/usr/sbin/scutil', ['--proxy'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      return { active: false, text: '', kind: '' };
+    }
+    const kv = {};
+    for (const line of String(out).split('\n')) {
+      const m = line.match(/^\s*([A-Za-z0-9]+)\s*:\s*(.*)$/);
+      if (m) kv[m[1]] = m[2].trim();
+    }
+    const pacOn = kv.ProxyAutoConfigEnable === '1';
+    const pacUrl = kv.ProxyAutoConfigURLString || '';
+    const httpOn = kv.HTTPEnable === '1';
+    const httpsOn = kv.HTTPSEnable === '1';
+    const socksOn = kv.SOCKSEnable === '1';
+    const http = httpOn ? `${kv.HTTPProxy || '?'}:${kv.HTTPPort || '?'}` : '';
+    const https = httpsOn ? `${kv.HTTPSProxy || '?'}:${kv.HTTPSPort || '?'}` : '';
+    const socks = socksOn ? `${kv.SOCKSProxy || '?'}:${kv.SOCKSPort || '?'}` : '';
+    // PAC 开着时它优先：只要指向的是我们的 PAC，就不算被接管。
+    if (pacOn && pacUrl) {
+      if (pacUrl === ours) return { active: false, text: '本工具 PAC', kind: 'ours' };
+      return { active: true, text: 'PAC：' + pacUrl, kind: 'pac' };
+    }
+    if (httpOn || httpsOn || socksOn) {
+      const detail = [http && 'HTTP ' + http, https && 'HTTPS ' + https, socks && 'SOCKS ' + socks].filter(Boolean).join(' · ');
+      const localOurs = httpOn && kv.HTTPProxy === '127.0.0.1' && Number(kv.HTTPPort) === MITM_PORT;
+      if (localOurs && !socksOn && !httpsOn) return { active: false, text: '本工具代理', kind: 'ours' };
+      return { active: true, text: detail, kind: 'http' };
+    }
+    return { active: false, text: '没有第三方代理', kind: '' };
+  }
+  if (platform === 'win32') {
+    const REG = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`;
+    const q = (name) => {
+      try {
+        const t = execFileSync('reg', ['query', REG, '/v', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+        const m = t.match(new RegExp(name + '\\s+REG_\\w+\\s+(.*)'));
+        return m ? m[1].trim() : '';
+      } catch { return ''; }
+    };
+    const enabled = /^0x1$/i.test(q('ProxyEnable')) || q('ProxyEnable') === '1';
+    const server = q('ProxyServer');
+    const pacUrl = q('AutoConfigURL');
+    if (pacUrl) {
+      if (pacUrl === ours) return { active: false, text: '本工具 PAC', kind: 'ours' };
+      return { active: true, text: 'PAC：' + pacUrl, kind: 'pac' };
+    }
+    if (enabled && server && !/^127\.0\.0\.1:(8899|45931)$/.test(server)) {
+      return { active: true, text: 'HTTP ' + server, kind: 'http' };
+    }
+    return { active: false, text: '没有第三方代理', kind: '' };
+  }
+  return { active: false, text: '', kind: '' };
+}
+
 // 起一次 MITM 等新 token；截到就停代理并还原系统设置，返回 token
 async function waitToken(seconds) {
+  tokenAttempts++;
+  emit('login', { phase: 'attempt', attempt: tokenAttempts });
   proxy = new MitmProxy({ port: MITM_PORT, certDir: CERT_DIR, upstream: UPSTREAM });
   proxy.on('token', (t) => { if (!session) session = { token: t }; });
-  proxy.on('roleid', (r) => { if (!ROLEID) { ROLEID = r; console.log('  已从抓包里取到 roleid', r); } });
+  proxy.on('roleid', (r) => {
+    if (!ROLEID) {
+      ROLEID = r;
+      console.log('  已从抓包里取到 roleid', r);
+      emit('roleid', { roleid: r });
+    }
+  });
   // 诊断：任何一次握手/连接目标都打出来，能立刻看出小程序有没有走代理、证书有没有加载上
-  proxy.on('connect', (h) => { if (h.includes('wahlap')) console.log('  连接', h); });
+  proxy.on('connect', (h) => {
+    if (h.includes('wahlap')) {
+      console.log('  连接', h);
+      emit('connect', { host: h });
+    }
+  });
   if (!proxy.loadCert(HOST)) console.log('  !! 证书没加载：' + CERT_DIR);
   await proxy.start();
+  const ov = proxyOverride();
+  if (ov.active) {
+    console.log('  !! 系统生效的代理不是本工具：' + ov.text);
+    console.log('  !! 请先停止 Shadowrocket / Tailscale / Clash 这类 VPN，再重新开始');
+    emit('proxy', { phase: 'on', mode: activeOpts.proxyMode || 'pac', targets: sysproxy ? sysproxy.targets || [] : [], foreign: true, foreignText: ov.text });
+  }
   console.log('>>> 请在微信里打开「音游街 → 音乐魔方」并点开任意曲目详情（等待 token，最多 ' + seconds + ' 秒）<<<');
+  emit('login', { phase: 'waiting', seconds });
   const t0 = Date.now();
   let lastRemind = 0;
+  let lastWaitEmit = 0;
   while (!session && Date.now() - t0 < seconds * 1000) {
     const left = seconds - Math.floor((Date.now() - t0) / 1000);
+    if (left > 0 && Date.now() - lastWaitEmit > 14000) {
+      lastWaitEmit = Date.now();
+      emit('login', { phase: 'waiting', seconds, left, proxy: (() => { try { return sysproxy ? sysproxy.diagnose() : ''; } catch { return ''; } })() });
+    }
     if (left <= 240 && Date.now() - lastRemind > 60000) {
       lastRemind = Date.now();
       const state = (() => {
@@ -321,6 +517,7 @@ async function waitToken(seconds) {
   if (!session || !ROLEID) {
     const why = session ? '没从抓包里取到 roleid' : 'TIMEOUT';
     session = null;
+    emit('login', { phase: why === 'TIMEOUT' ? 'timeout' : 'no-roleid', seconds });
     throw new Error(why);
   }
   // 先喊一声，别让人以为窗口卡住了（主人 m02260）
@@ -328,10 +525,11 @@ async function waitToken(seconds) {
   console.log('');
   console.log('==================================================');
   console.log('  已截到登录态（' + hhmmss + '），微信那边可以退出去了');
-  console.log('  脚本开始抓取，约 2-4 分钟，进度会在下面实时打出来');
+  console.log('  脚本开始抓取，约 1-3 分钟（视记录数），进度会在下面实时打出来');
   console.log('  抓取期间请不要关闭这个窗口');
   console.log('==================================================');
   console.log('');
+  emit('login', { phase: 'captured', roleid: ROLEID });
   // 两样都齐了才还原系统代理：MITM 已停，代理还指着会造成后续请求卡到超时
   releaseSystemProxy();
   return session.token;
@@ -339,6 +537,7 @@ async function waitToken(seconds) {
 
 async function recoverToken() {
   console.log('!! token 过期，重新等一次');
+  emit('token', { phase: 'expired', count: expired });
   session = null;
   // 抓取阶段系统代理已经还原过了；不重新接管的话，新起的 MITM 根本收不到任何流量
   restoredOnce = false;
@@ -383,6 +582,7 @@ function post(body) {
 }
 
 let expired = 0;
+let tokenAttempts = 0;
 let dumpedDetail = false;
 
 // 原始响应归档：data/raw/details-<时间>.ndjson，一行一条。
@@ -393,7 +593,7 @@ function rawDump(rec, md) {
   if (process.env.YYJ_NO_RAW === '1') return;
   try {
     if (!rawFile) {
-      const dir = path.join(HERE, 'data', 'raw');
+      const dir = path.join(STATE_DIR, 'raw');
       fs.mkdirSync(dir, { recursive: true });
       rawFile = path.join(dir, 'details-' + new Date().toISOString().replace(/[:.]/g, '-') + '.ndjson');
       console.log('  原始响应归档：' + path.relative(HERE, rawFile));
@@ -439,7 +639,7 @@ function dumpDetailOnce(md, ss) {
   if (!process.env.YYJ_DUMP_DETAIL || dumpedDetail) return;
   dumpedDetail = true;
   try {
-    fs.writeFileSync(path.join(HERE, 'data', '.detail-sample.json'), JSON.stringify({
+    fs.writeFileSync(path.join(STATE_DIR, '.detail-sample.json'), JSON.stringify({
       at: new Date().toISOString(),
       musicDetailKeys: Object.keys(md || {}),
       songScore: ss || null,
@@ -469,6 +669,133 @@ async function api(action, extra = {}, tries = 4) {
   throw new Error(action + ' 连续失败');
 }
 
+// ---------- 玩家资料（昵称 + 头像） ----------
+// player_info 的字段名没有公开文档，lib/player.mjs 里用候选键递归提取；
+// 这里只负责发请求、下载头像、把结果落到 <state>/player.json。
+
+function getBinary(url, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(url); } catch { return reject(new Error('头像地址无效')); }
+    if (!/^https?:$/.test(u.protocol)) return reject(new Error('头像地址不是 http(s)'));
+    const mod = u.protocol === 'http:' ? http : https;
+    let req;
+    try {
+      req = mod.get(u, {
+        headers: { 'User-Agent': UA, Referer: REF, Accept: 'image/*,*/*;q=0.8' },
+        timeout: 15000,
+      }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects < 4) {
+          res.resume();
+          return getBinary(new URL(res.headers.location, u).toString(), redirects + 1).then(resolve, reject);
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return reject(new Error('HTTP ' + res.statusCode));
+        }
+        const chunks = [];
+        let size = 0;
+        res.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > 8 * 1024 * 1024) {
+            req.destroy(new Error('头像太大'));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => resolve({
+          data: Buffer.concat(chunks),
+          type: String(res.headers['content-type'] || '').toLowerCase(),
+        }));
+      });
+    } catch (e) {
+      return reject(e);
+    }
+    req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
+    req.on('error', reject);
+  });
+}
+
+function avatarExt(buf, type = '') {
+  if (type.includes('png') || (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47)) return '.png';
+  if (type.includes('jpeg') || type.includes('jpg') || (buf[0] === 0xff && buf[1] === 0xd8)) return '.jpg';
+  if (type.includes('webp') || (buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP')) return '.webp';
+  if (type.includes('gif') || buf.toString('ascii', 0, 3) === 'GIF') return '.gif';
+  return '';
+}
+
+async function downloadAvatar(url) {
+  let data, type = '';
+  if (/^data:image\//i.test(url)) {
+    const m = url.match(/^data:image\/([a-z0-9.+-]+);base64,(.+)$/i);
+    if (!m) throw new Error('头像 data URI 无法解析');
+    data = Buffer.from(m[2], 'base64');
+    type = 'image/' + m[1];
+  } else {
+    const got = await getBinary(url);
+    data = got.data;
+    type = got.type;
+  }
+  if (!data || data.length < 32) throw new Error('头像内容为空');
+  const ext = avatarExt(data, type);
+  if (!ext) throw new Error('头像格式不认识（content-type: ' + (type || '?') + '）');
+  for (const f of fs.readdirSync(STATE_DIR)) {
+    if (/^avatar\.(png|jpe?g|webp|gif)$/i.test(f)) {
+      try { fs.unlinkSync(path.join(STATE_DIR, f)); } catch {}
+    }
+  }
+  const name = 'avatar' + ext;
+  fs.writeFileSync(path.join(STATE_DIR, name), data, { mode: 0o644 });
+  return { file: name, bytes: data.length };
+}
+
+let PLAYER_PROFILE = null;
+
+async function fetchPlayer() {
+  try {
+    const j = await api('player_info', { playerId: 0 }, 5);
+    if (!j || j.ok === false) throw new Error((j && j.message) || 'player_info 返回失败');
+    const p = extractProfile(j, ROLEID);
+    const name = p.name || (ROLEID ? '玩家 ' + ROLEID : '音游街玩家');
+    let avatarFile = '';
+    if (p.avatarUrl) {
+      try {
+        const got = await downloadAvatar(p.avatarUrl);
+        avatarFile = got.file;
+        console.log('  头像已下载：' + avatarFile + '（' + (got.bytes / 1024).toFixed(0) + ' KB）');
+      } catch (e) {
+        console.log('  !! 头像没下载成（' + e.message + '），报告里会用名字首字徽标');
+      }
+    }
+    fs.writeFileSync(PLAYER, JSON.stringify({
+      roleid: ROLEID || null,
+      name,
+      avatarUrl: p.avatarUrl || '',
+      avatarFile,
+      fetchedAt: new Date().toISOString(),
+      raw: j.data || j,
+    }, null, 1));
+    console.log('  玩家：' + name + (avatarFile ? '（含头像）' : ''));
+    PLAYER_PROFILE = { name, avatarFile };
+    emit('player', { name, hasAvatar: !!avatarFile });
+    return PLAYER_PROFILE;
+  } catch (e) {
+    console.log('  !! 玩家资料没取到：' + e.message);
+    try {
+      fs.writeFileSync(PLAYER, JSON.stringify({
+        roleid: ROLEID || null,
+        name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家',
+        avatarUrl: '',
+        avatarFile: '',
+        fetchedAt: new Date().toISOString(),
+        error: e.message,
+      }, null, 1));
+    } catch {}
+  }
+  PLAYER_PROFILE = { name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家', avatarFile: '' };
+  return PLAYER_PROFILE;
+}
+
 function monthRange() {
   const out = [];
   const now = new Date();
@@ -485,7 +812,11 @@ function monthRange() {
 
 async function crawl() {
   const all = [];
-  for (const yymm of monthRange()) {
+  const months = monthRange();
+  let seen = 0;
+  emit('crawl-start', { months: months.length });
+  for (let mi = 0; mi < months.length; mi++) {
+    const yymm = months[mi];
     let page = 1, total = 0, got = 0;
     for (;;) {
       let j = await api('play_record_list', { page, page_size: 100, type: TYPE, yymm });
@@ -502,10 +833,12 @@ async function crawl() {
       if (got >= total || !list.length) break;
       page++;
       if (page > 30) break;
-      await sleep(150);
+      await sleep(80);
     }
     if (got !== total) console.log(yymm, '记录', got, '应', total);
-    await sleep(150);
+    seen += got;
+    emit('crawl', { month: yymm, index: mi + 1, months: months.length, records: got, total, cumulative: seen });
+    await sleep(80);
   }
   return all;
 }
@@ -513,6 +846,7 @@ async function crawl() {
 async function details(records) {
   const out = new Array(records.length);
   let i = 0, done = 0;
+  emit('details-start', { total: records.length });
   const worker = async () => {
     while (i < records.length) {
       const idx = i++;
@@ -534,10 +868,11 @@ async function details(records) {
       out[idx] = got ? Object.assign({}, r, got) : Object.assign({}, r, { err: 'nodetail' });
       done++;
       if (done % 100 === 0) console.log('详情', done, '/', records.length);
-      await sleep(90);
+      if (done % 10 === 0 || done === records.length) emit('details', { done, total: records.length });
+      await sleep(55);
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all([worker(), worker(), worker(), worker()]);
   return out;
 }
 
@@ -548,6 +883,7 @@ async function repair(list) {
     const bad = list.filter((r) => r.err);
     if (!bad.length) return list;
     console.log('补抓第', round, '轮，剩', bad.length);
+    emit('repair', { round, remaining: bad.length });
     for (const r of bad) {
       for (let t = 0; t < 3; t++) {
         let j;
@@ -564,7 +900,7 @@ async function repair(list) {
         }
         await sleep(400);
       }
-      await sleep(160);
+      await sleep(100);
     }
   }
   return list;
@@ -572,7 +908,7 @@ async function repair(list) {
 
 // 同一时刻只允许一个实例：两个实例会抢 8899 和 PAC 端口，抓出来的东西互相踩
 function takeLock() {
-  const lock = path.join(HERE, 'data', '.fetching');
+  const lock = path.join(STATE_DIR, '.fetching');
   if (fs.existsSync(lock)) {
     const pid = Number(fs.readFileSync(lock, 'utf8').trim());
     let alive = false;
@@ -591,6 +927,7 @@ function takeLock() {
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) { printHelp(); return; }
+  if (opts.statusJson) { await statusJson(); return; }
   if (opts.doctor) { await doctor(opts); return; }
   if (opts.restore) {
     const r = restoreFromBackup(PROXY_BACKUP);
@@ -604,8 +941,9 @@ async function main() {
   if (opts.caOnly) { ensureRootCA(opts.noCa); console.log('证书检查通过'); return; }
 
   activeOpts = opts;
-  fs.mkdirSync(path.join(HERE, 'data'), { recursive: true });
+  fs.mkdirSync(STATE_DIR, { recursive: true });
   takeLock();
+  emit('start', { platform: process.platform, arch: process.arch, node: process.versions.node });
   console.log('  平台：' + describePlatform());
   UPSTREAM = opts.upstream === undefined ? await detectUpstream() : opts.upstream;
   console.log('  上游代理：' + (UPSTREAM || '直连（没探到本机代理，其余流量直接出）'));
@@ -617,6 +955,7 @@ async function main() {
       console.log('  发现上一轮没还原完的代理快照' + (r.items ? '（' + r.items.join('、') + '）' : '') + '，已先还原');
     }
     wechatHint();
+    emit('phase', { name: 'login' });
     await takeOverSystemProxy();
     for (let i = 0; i < 5 && !session; i++) {
       try {
@@ -631,11 +970,17 @@ async function main() {
     console.log('  用命令行给的 token 直接开抓');
   }
 
+  emit('phase', { name: 'player' });
+  await fetchPlayer();
+
+  emit('phase', { name: 'crawl' });
   const raw = await crawl();
   console.log('记录合计', raw.length);
   if (!raw.length) throw new Error('没抓到任何记录');
 
+  emit('phase', { name: 'details', total: raw.length });
   let detailed = await details(raw);
+  emit('phase', { name: 'repair' });
   detailed = await repair(detailed);
   const bad = detailed.filter((r) => r.err);
   console.log('详情失败', bad.length, '过期次数', expired);
@@ -675,6 +1020,7 @@ async function main() {
     return out;
   });
   recs.sort((a, b) => a.t - b.t);
+  emit('save', { records: recs.length, failed: bad.length });
   fs.writeFileSync(RECORDS, JSON.stringify(recs));
   const days = new Set(recs.map((r) => new Date(r.t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10)));
   fs.writeFileSync(META, JSON.stringify({
@@ -687,6 +1033,8 @@ async function main() {
     detailFailed: bad.length,
     tokenRecoveries: expired,
     roleid: ROLEID || null,
+    playerName: PLAYER_PROFILE ? PLAYER_PROFILE.name : '',
+    playerAvatar: PLAYER_PROFILE ? PLAYER_PROFILE.avatarFile : '',
     fcCount: recs.filter((r) => r.fc).length,
     hasJudgments: recs.some((r) => r.jud),
     hasDelay: recs.filter((r) => r.err != null).length,
@@ -700,12 +1048,26 @@ async function main() {
   cleanup();
   console.log('已写入', RECORDS, recs.length, '条；详情失败', bad.length);
   if (bad.length) console.log('详情失败的记录已跳过，可再跑一次补齐');
+  emit('done', {
+    records: recs.length,
+    charts: new Set(recs.map((r) => r.sid + '_' + r.d)).size,
+    days: days.size,
+    detailFailed: bad.length,
+    tokenRecoveries: expired,
+    roleid: ROLEID || null,
+  });
 }
 
 process.on('uncaughtException', (e) => {
   cleanup();
   console.error('失败：', e && e.message ? e.message : e);
+  emit('fatal', { message: e && e.message ? e.message : String(e) });
   process.exit(1);
 });
 
-main().then(() => process.exit(0)).catch((e) => { cleanup(); console.error('失败：', e.message); process.exit(1); });
+main().then(() => process.exit(0)).catch((e) => {
+  cleanup();
+  console.error('失败：', e.message);
+  emit('fatal', { message: e.message });
+  process.exit(1);
+});

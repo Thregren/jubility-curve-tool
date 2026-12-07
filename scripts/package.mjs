@@ -130,7 +130,7 @@ try {
    点开任意一首曲子的详情页。看到「已截到登录态」就不用管了。
    —— 第一次会先问你要不要信任根证书（Windows 会弹一个安全警告，选「是」）。
       这个证书只用来拦截 wahlap.net 的流量，不装它截不到登录态。
-3. 等 2~4 分钟。跑完会自动打开 out\\report.html（透视板），
+3. 等 1~3 分钟。跑完会自动打开 out\\report.html（透视板），
    同一目录下还有 out\\jubility-curve.png 和 out\\pivot\\*.csv。
 
 【以后每次】
@@ -139,7 +139,7 @@ try {
     run.bat --report-only
 
 【必须注意】
-- 抓取那 2~4 分钟不要动小程序：登录 token 只活十几分钟，小程序自己会刷新掉。
+- 抓取那 1~3 分钟不要动小程序：登录 token 只活十几分钟，小程序自己会刷新掉。
 - 如果一直等不到登录态，先确认 Shadowrocket / Clash / Tailscale 这类 VPN 已经停掉
   （它们会盖掉系统代理）；还不行就跑 run.bat --doctor 把输出发出来。
 

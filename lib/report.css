@@ -35,6 +35,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   content: ''; width: 15px; height: 15px; border-radius: 3px;
   background: conic-gradient(var(--accent) 0 90deg, var(--chart-muted) 90deg 180deg, var(--accent) 180deg 270deg, var(--chart-muted) 270deg);
 }
+.player-strip { display: flex; align-items: center; gap: 13px; margin-bottom: 16px; }
+.player-avatar {
+  width: 56px; height: 56px; flex: 0 0 56px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; object-fit: cover;
+  background: var(--tint); border: 1px solid var(--hair);
+  color: var(--accent); font-size: 22px; font-weight: 750; line-height: 1;
+}
+.player-meta { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.player-meta small { font-size: 10.5px; letter-spacing: .18em; color: var(--ink3); text-transform: uppercase; }
+.player-meta strong { font-size: 21px; letter-spacing: -.01em; color: var(--ink); max-width: min(46vw, 420px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .btn {
   display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
   border: 1px solid var(--hair); background: var(--paper); color: var(--ink2);
