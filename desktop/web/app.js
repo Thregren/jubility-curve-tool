@@ -2,16 +2,16 @@
   'use strict';
 
   const STEPS = [
-    { title: '准备', desc: '检查本机环境' },
-    { title: '信任证书', desc: '一次性设置' },
-    { title: '登录微信', desc: '打开小程序' },
-    { title: '重开小程序', desc: '让登录请求发出来' },
-    { title: '抓取与生成', desc: '约 1–3 分钟' },
-    { title: '完成', desc: '查看产物' },
+    { title: '环境检查', desc: '查看本机状态' },
+    { title: '信任证书', desc: '确认系统信任' },
+    { title: '准备微信', desc: '确认小程序可用' },
+    { title: '重开小程序', desc: '准备开始等待' },
+    { title: '获取与生成', desc: '等待、读取记录、生成报告' },
+    { title: '完成', desc: '查看归档文件' },
   ];
 
   const STAGE_INDEX = { welcome: 0, cert: 1, wechat: 2, reopen: 3, capture: 4, done: 5, error: 0 };
-  const RETRY_LABEL = { cert: '重试安装', capture: '重新抓取', render: '重新生成', check: '重新检查' };
+  const RETRY_LABEL = { cert: '重试安装', capture: '重新开始等待', render: '用现有快照重新生成', check: '重新检查环境' };
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -154,15 +154,15 @@
     const failed = s.error && !checking;
     return `
     <div class="panel">
-      <div class="eyebrow">JUBILITY DATA · 只在本机处理</div>
-      <h1>把「音游街」的游玩记录<br>变成一张能看的成绩单</h1>
-      <p class="lead">程序会临时接管系统代理，截取一次小程序登录态，然后直接向服务器要你自己的记录：
-      可交互透视网页、CSV 和原始快照，全部落在本机。</p>
+      <div class="eyebrow">音游街 · 游玩记录与成绩分析</div>
+      <h1>把「音游街」的游玩记录<br>整理成离线透视报告</h1>
+      <p class="lead">确认本机环境后，程序会临时使用系统代理等待小程序登录态，再联网读取游玩记录。
+      透视报告、CSV 和记录快照保存在本机。</p>
 
       ${checking ? `
         <div class="notice info" role="status">
           <span class="ico"><span class="spinner" style="width:11px;height:11px;border-width:2px"></span></span>
-          <div><strong>正在检查本机环境</strong><br>查看证书、系统代理、微信和浏览器…</div>
+          <div><strong>正在检查本机环境</strong><br>此时还未开始等待登录态或读取记录。</div>
         </div>` : ''}
 
       ${failed ? `
@@ -173,30 +173,29 @@
 
       ${!checking && !failed ? `
         <div class="grid three" style="margin-top:22px">
-          ${featureCard('单个 HTML 报告', '双击即看，数据、样式、字体、玩家头像都内嵌，断网也能用。')}
-          ${featureCard('交叉表与 best60', '行/列/度量随便换，best60 逐槽拆解、目标规划和谱面库都在里面。')}
-          ${featureCard('Excel 能开的表', 'pivot/ 下有明细、谱面库、best60 和常用交叉表。')}
+          ${featureCard('单文件 HTML 报告', '双击 report.html 即可在浏览器里离线查看，无需运行本程序。')}
+          ${featureCard('交叉表与 best60', '可自选行、列和指标，也可查看 best60 构成、目标规划和谱面库。')}
+          ${featureCard('CSV 数据表', '归档的 pivot/ 目录包含明细、谱面库、best60 和常用交叉表。')}
         </div>` : ''}
 
       <div class="notice">
         <span class="ico">!</span>
-        <div><strong>抓取前请先停掉 VPN / 代理软件</strong><br>
-        Shadowrocket、Clash、Tailscale 这类工具会盖掉系统代理，表现为「一条连接都收不到」。</div>
+        <div><strong>开始前请先停止 VPN / 代理软件</strong><br>
+        这类软件可能覆盖系统代理，导致程序收不到小程序请求。</div>
       </div>
 
       <div class="actions">
         <button class="btn primary" data-action="check" ${s.busy ? 'disabled' : ''}>
           ${s.busy ? '<span class="spinner"></span> 正在检查' : (failed ? '重新检查环境' : '开始检查环境')}
         </button>
-        <span class="muted">${s.env.checked && s.env.cert && s.env.cert.installed ? '证书已就绪' : '第一次用需要装一次根证书'}</span>
+        <span class="muted">${s.env.checked && s.env.cert && s.env.cert.installed ? '已检测到受信任的根证书' : '环境检查会确认是否需要安装根证书'}</span>
       </div>
 
       <details class="fold">
-        <summary>这个程序对你的电脑做了什么？</summary>
+        <summary>程序会改动哪些设置？</summary>
         <div class="body">
-          只在抓取的那两三分钟里，把系统代理临时指向本机的一个小程序；抓到登录态后立刻还原。
-          根证书只用于伪造 <code>wamusic.wahlap.net</code> 这一条链，装在你自己的用户信任区，随时可以在完成页撤销。
-          抓到的记录只写在本机的产物目录，不会上传到任何地方。
+          等待小程序请求时，程序会临时修改系统代理，并在该环节结束后尝试还原。
+          根证书的信任不会随代理还原而撤销；完成页提供撤销入口。报告和记录快照保存在本机。
         </div>
       </details>
     </div>`;
@@ -211,10 +210,10 @@
     const present = !!(s.env.cert && s.env.cert.present);
     return `
     <div class="panel">
-      <div class="eyebrow">STEP 02 · 一次性设置</div>
-      <h1>先让这台电脑<br>信任抓取证书</h1>
-      <p class="lead">微信只会把请求交给它信任的服务器。程序在本机生成一张只用于 <code>wahlap.net</code> 的根证书，
-      装上之后才能读到小程序的登录态。私钥留在这台电脑上，不会外传。</p>
+      <div class="eyebrow">第 2 步 · 证书信任</div>
+      <h1>确认系统是否信任<br>本工具的根证书</h1>
+      <p class="lead">读取音游街小程序的登录态需要系统信任本工具生成的根证书。
+      「证书文件已生成」不代表系统已信任，请查看下面的两项状态。</p>
 
       <div class="status-grid">
         <div class="status-row"><span class="label">证书文件</span><span class="value ${present ? 'ok' : 'warn'}">${present ? '已生成' : '尚未生成'}</span></div>
@@ -223,36 +222,34 @@
       ${s.env.cert && s.env.cert.desc ? `<div class="cert-finger">${esc(s.env.cert.desc)}</div>` : ''}
 
       ${installed ? `
-        <div class="notice ok"><span class="ico">✓</span><div><strong>证书已经装好</strong><br>不需要重复安装，可以直接继续。</div></div>
+        <div class="notice ok"><span class="ico">✓</span><div><strong>已检测到系统信任</strong><br>无需重复安装。</div></div>
         <div class="actions">
           <button class="btn primary" data-action="wechat-ready" ${s.busy ? 'disabled' : ''}>继续</button>
-          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查</button>
+          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查环境</button>
         </div>` : `
         <div class="notice">
           <span class="ico">!</span>
-          <div><strong>点击安装后，系统可能弹一个授权窗口</strong><br>
-          macOS 选「始终信任」并输入登录密码；Windows 在弹出的安全警告里点「是」。
-          程序本身不会要求管理员权限，装的是当前用户的信任区。</div>
+          <div><strong>安装时，系统可能要求授权</strong><br>
+          请核对系统提示中的证书名称和操作；只有确认愿意信任此证书时才授权，否则可以取消。</div>
         </div>
         <div class="actions">
           <button class="btn primary" data-action="install-cert" ${s.busy ? 'disabled' : ''}>
-            ${s.busy ? '<span class="spinner"></span> 正在安装…' : '安装根证书'}
+            ${s.busy ? '<span class="spinner"></span> 正在处理…' : '安装根证书'}
           </button>
-          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>我已装过，重新检查</button>
+          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查环境</button>
           ${s.busy ? '<button class="btn ghost" data-action="cancel">取消</button>' : ''}
         </div>`}
 
       <details class="fold">
-        <summary>为什么需要证书？装不上怎么办</summary>
+        <summary>证书说明与安装排查</summary>
         <div class="body">
-          这是本工具自己生成的 MITM CA（名字是 <code>YYJ Extractor Root CA</code>），只用于接管
-          <code>wamusic.wahlap.net</code> 的 TLS 握手。抓取结束后它不会自己删掉，方便下次使用；
-          不想留可以在完成页点「撤销根证书」。
-          <br><br>如果系统没有弹窗、或点了也没反应，可以先点「重新检查」；仍然不行时，把下面的命令复制到终端手动执行：
+          证书名称是 <code>YYJ Extractor Root CA</code>。程序在等待音游街小程序请求时使用它；
+          安装后，系统信任会保留，除非另行撤销。完成页提供「撤销根证书信任」入口。
+          <br><br>如果安装状态不确定，请先重新检查。下方如有手动安装命令，同样会更改系统信任设置，请确认后再使用。
           ${s.env.cert && s.env.cert.manual ? `
           <div class="copy-cmd"><code>${esc(s.env.cert.manual)}</code>
           <button class="icon-btn" data-copy="${esc(s.env.cert.manual)}">复制</button></div>` : `
-          <p class="muted">先把证书生成出来（点一次「安装根证书」），这里会给出对应的手动命令。</p>`}
+          <p class="muted">目前没有可显示的手动安装命令。</p>`}
         </div>
       </details>
     </div>`;
@@ -263,25 +260,24 @@
     const foreign = !!(s.env.proxy && s.env.proxy.foreign);
     return `
     <div class="panel">
-      <div class="eyebrow">STEP 03 · 登录微信</div>
+      <div class="eyebrow">第 3 步 · 准备微信</div>
       <h1>打开微信<br>确认能进小程序</h1>
-      <p class="lead">接下来需要你在微信里操作一下。程序不会读取你的聊天记录，也不会登录你的账号——
-      它只等小程序自己发出的那一次登录请求。</p>
+      <p class="lead">请先确认这台电脑上的微信已登录，并且能打开音游街。这里是准备步骤，还未开始等待小程序请求。</p>
 
       <div class="status-grid">
         <div class="status-row"><span class="label">微信进程</span><span class="value ${wx ? 'ok' : 'warn'}">${wx ? '检测到在运行' : '没检测到，请先打开微信'}</span></div>
         <div class="status-row"><span class="label">根证书</span><span class="value ${s.env.cert && s.env.cert.installed ? 'ok' : 'warn'}">${s.env.cert && s.env.cert.installed ? '已信任' : '未信任'}</span></div>
-        <div class="status-row"><span class="label">系统代理</span><span class="value">${esc((s.env.proxy && s.env.proxy.text) || '未接管')}</span></div>
-        <div class="status-row"><span class="label">界面浏览器</span><span class="value">${esc(s.env.browser || (s.env.quickLook ? '系统 Quick Look' : '未找到浏览器'))}</span></div>
-        <div class="status-row wide"><span class="label">VPN / 代理覆盖</span><span class="value ${foreign ? 'warn' : 'ok'}">${foreign ? esc(s.env.proxy.foreignText || '检测到第三方代理') : '没有'}</span></div>
+        <div class="status-row"><span class="label">系统代理</span><span class="value">${esc((s.env.proxy && s.env.proxy.text) || '无状态信息')}</span></div>
+        <div class="status-row"><span class="label">界面浏览器</span><span class="value">${esc(s.env.browser || '可尝试使用系统默认浏览器')}</span></div>
+        <div class="status-row wide"><span class="label">VPN / 代理覆盖</span><span class="value ${foreign ? 'warn' : 'ok'}">${foreign ? esc(s.env.proxy.foreignText || '检测到第三方代理') : '未检测到覆盖'}</span></div>
       </div>
 
       ${foreign ? `
         <div class="notice danger">
           <span class="ico">!</span>
-          <div><strong>检测到 VPN / 代理软件正在接管系统代理</strong><br>
-          当前生效的是 ${esc(s.env.proxy.foreignText || '第三方代理')}。程序设置的代理会被它覆盖，抓不到任何请求。
-          请先点一下 Shadowrocket / Tailscale / Clash 的「停止」，然后重新检查。</div>
+          <div><strong>检测到第三方代理设置</strong><br>
+          当前生效的是 ${esc(s.env.proxy.foreignText || '第三方代理')}，可能阻止程序收到小程序请求。
+          请停止相关软件后重新检查。</div>
         </div>
         <div class="actions" style="margin-top:12px">
           <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>我已停止，重新检查</button>
@@ -290,8 +286,8 @@
       ${s.env.proxy && s.env.proxy.stale ? `
         <div class="notice danger">
           <span class="ico">!</span>
-          <div><strong>上次的代理没有还原干净</strong><br>
-          系统里还留着上一轮的代理快照，先点「还原系统代理」再继续。</div>
+          <div><strong>发现上次保存的代理设置备份</strong><br>
+          点「还原系统代理」尝试恢复备份中的设置；此操作不影响报告文件和根证书信任。</div>
         </div>
         <div class="actions" style="margin-top:12px">
           <button class="btn" data-action="restore" ${s.busy ? 'disabled' : ''}>还原系统代理</button>
@@ -301,31 +297,30 @@
         <div class="notice">
           <span class="ico">!</span>
           <div><strong>本机端口被占用</strong><br>
-          ${s.env.ports.mitmBusy ? '8899 ' : ''}${s.env.ports.pacBusy ? '45931 ' : ''}已经被别的进程占用，可能上一轮抓取还没退出。先还原代理，必要时退出程序重开。</div>
+          检测到端口 ${s.env.ports.mitmBusy ? '8899 ' : ''}${s.env.ports.pacBusy ? '45931 ' : ''}正在使用，程序可能无法开始等待。</div>
         </div>` : ''}
 
       ${wx ? '' : `
         <div class="notice">
           <span class="ico">!</span>
-          <div><strong>先打开并登录微信</strong><br>手机或电脑登录都行，只要是平时玩「音游街」的那个微信号。</div>
+          <div><strong>未检测到本机微信正在运行</strong><br>请在这台电脑上打开并登录微信。</div>
         </div>`}
 
       <div class="checklist">
-        ${checkItem('ckLogin', '微信已经登录', '手机上登录也可以，程序只关心这台电脑上的小程序流量')}
-        ${checkItem('ckVpn', 'VPN / 代理软件已经停止', 'Shadowrocket、Clash、Tailscale、Surge 等都会盖掉系统代理')}
-        ${checkItem('ckMini', '微信里能打开「音游街」小程序', '先试一下能不能进「音乐魔方」，确认小程序本身正常')}
+        ${checkItem('ckLogin', '这台电脑上的微信已经登录', '使用平时玩「音游街」的微信账号。')}
+        ${checkItem('ckVpn', 'VPN / 代理功能已停止', '这类功能可能覆盖系统代理。')}
+        ${checkItem('ckMini', '微信里能打开「音游街」小程序', '确认能进入「音乐魔方」。')}
       </div>
 
       <div class="actions">
         <button class="btn primary" id="wxNext" data-action="wechat-ready" disabled>已准备好，继续</button>
-        <span class="muted">三样都勾上才能继续</span>
+        <span class="muted">请逐项确认准备情况</span>
       </div>
 
       <details class="fold">
         <summary>为什么要停 VPN？</summary>
         <div class="body">
-          VPN 类工具（Network Extension）会在系统层下发自己的代理设置，程序用 <code>networksetup</code> 改的代理会被它覆盖。
-          症状是界面一直停在「等待登录」，但一条连接都收不到。点一下「停止」就够了，不一定要退出 App。
+          VPN 或其他代理软件可能覆盖程序临时设置的系统代理，导致程序停在「等待小程序请求」。
         </div>
       </details>
     </div>`;
@@ -342,34 +337,32 @@
   function reopenView(s) {
     return `
     <div class="panel">
-      <div class="eyebrow">STEP 04 · 关键一步</div>
+      <div class="eyebrow">第 4 步 · 重开小程序</div>
       <h1>把小程序完全关掉<br>再重新打开</h1>
-      <p class="lead">小程序会把登录态缓存在本地。如果它已经有 token，就不会再发登录请求，程序也就截不到。
-      <strong>先关掉再重开</strong>，强制它重新走一遍登录。</p>
+      <p class="lead">如果小程序复用了缓存，可能不会发出新的登录请求。请按下面的顺序先关闭小程序，再开始等待。</p>
 
       <div class="guide">
         ${guideItem(1, '在微信里打开「音游街」小程序', '先进入一次，确认小程序正常显示。')}
         ${guideItem(2, '完全关闭小程序', '点右上角「···」→「关闭」，或从微信的最近使用里把它划掉。')}
         ${guideItem(3, '重新进入「音游街 → 音乐魔方」', '重新打开小程序，进到音乐魔方页面。')}
-        ${guideItem(4, '点开任意一首曲目的详情', '这一下会触发登录请求——程序就在等它。')}
+        ${guideItem(4, '点开任意一首曲目的详情', '返回本窗口查看等待状态。')}
       </div>
 
       <div class="notice info">
         <span class="ico">i</span>
-        <div><strong>点下面的按钮后，再去微信里做第 3、4 步</strong><br>
-        程序会接管系统代理，每轮等 4 分钟；没等到会自动再试，最多 5 轮。看到「已截到登录态」就可以退出小程序了。</div>
+        <div><strong>点「开始等待」后，再去微信里做第 3、4 步</strong><br>
+        此时程序开始等待请求，还未读取记录。等待时间以进度页显示为准。</div>
       </div>
 
       <div class="actions">
-        <button class="btn primary" data-action="start" ${s.busy ? 'disabled' : ''}>开始等待抓取</button>
-        <span class="muted">抓取期间别关这个窗口</span>
+        <button class="btn primary" data-action="start" ${s.busy ? 'disabled' : ''}>开始等待</button>
+        <span class="muted">请保持此窗口打开，方便查看进度。</span>
       </div>
 
       <details class="fold">
-        <summary>为什么一定要重开？</summary>
+        <summary>为什么要重开小程序？</summary>
         <div class="body">
-          小程序的 token 会自己刷新，旧 token 会被新 token 踢掉。如果它复用了缓存，抓包只能看到普通请求、
-          看不到登录应答。重开一次是最稳的办法；抓取开始后也不要去动小程序，避免 token 被刷新。
+          小程序可能复用之前的登录态；重开不保证一定会发出新的登录请求。开始读取记录后，先不要继续操作小程序。
         </div>
       </details>
     </div>`;
@@ -388,60 +381,56 @@
       <div class="capture-head">
         <div class="radar ${s.busy ? '' : 'idle'}"><span class="radar-core" data-live="radar">${token ? '✓' : '···'}</span></div>
         <div class="grow">
-          <div class="eyebrow">STEP 05 · 正在工作</div>
+          <div class="eyebrow">第 5 步 · 获取记录与生成报告</div>
           <div class="capture-title" data-live="title">${esc(title)}</div>
-          <div class="capture-sub" data-live="sub">${esc(s.substage || '正在启动本地代理')}</div>
+          <div class="capture-sub" data-live="sub">${esc(captureSubstage(s))}</div>
           <div class="capture-meta">
-            <span>登录态 <b data-live="token">${token ? '已截到' : '等待中'}</b></span>
+            <span>登录态 <b data-live="token">${token ? '已获取' : '尚未获取'}</b></span>
             <span data-live="playerWrap" ${s.run.playerName ? '' : 'hidden'}>玩家 <b data-live="playerName">${esc(s.run.playerName || '')}</b></span>
             <span data-live="attemptWrap" ${s.run.attempts > 1 ? '' : 'hidden'}>第 <b data-live="attempts">${s.run.attempts || 1}</b> 轮</span>
-            <span>记录 <b data-live="records">${num(s.run.records)}</b> 条</span>
+            <span>已读取记录 <b data-live="records">${num(s.run.records)}</b> 条</span>
             <span>详情 <b data-live="details">${num(s.run.details)} / ${num(s.run.detailTotal)}</b></span>
             <span>用时 <b data-live="elapsed">0:00</b></span>
             <span data-live="etaWrap" ${s.run.eta > 0 ? '' : 'hidden'}>预计剩余 <b data-live="eta">${duration(s.run.eta)}</b></span>
-            <span data-live="countdownWrap" ${s.run.deadline ? '' : 'hidden'}>剩余 <b class="countdown" data-live="countdown">--:--</b></span>
+            <span data-live="countdownWrap" ${s.run.deadline ? '' : 'hidden'}>本轮等待剩余 <b class="countdown" data-live="countdown">--:--</b></span>
           </div>
         </div>
       </div>
 
       <div class="progress-wrap">
         <div class="progress-head">
-          <span class="sub" data-live="stageLabel">${esc(s.substage || '准备中')}</span>
+          <span class="sub" data-live="stageLabel">${esc(captureSubstage(s))}</span>
           <span class="pct" data-live="pct">${s.progress}%</span>
         </div>
         <div class="bar ${s.busy ? 'live' : ''}"><i data-live="bar" style="width:${s.progress}%"></i></div>
       </div>
 
       <div class="pipeline" data-live="pipeline">
-        ${pipeStep('wait', '等待登录', s)}
-        ${pipeStep('crawl', '抓取记录', s)}
-        ${pipeStep('details', '补全详情', s)}
-        ${pipeStep('render', '生成产物', s)}
+        ${pipeStep('wait', '等待请求', s)}
+        ${pipeStep('crawl', '读取记录', s)}
+        ${pipeStep('details', '读取详情', s)}
+        ${pipeStep('render', '生成 HTML', s)}
       </div>
 
       ${foreign ? `
         <div class="notice danger" style="margin-top:20px"><span class="ico">!</span>
-        <div><strong>系统代理没有真正生效</strong><br>
-        现在被 ${esc(s.env.proxy.foreignText || 'VPN / 其他代理')} 接管，程序收不到小程序的请求。
-        先停止 Shadowrocket / Tailscale / Clash，再点「取消抓取」重来。</div></div>` : token ? `
-        <div class="notice ok" style="margin-top:20px"><span class="ico">✓</span>
-        <div><strong>已截到登录态，微信那边可以退出去了</strong><br>
-        剩下的抓取和生成报告全自动，不要关闭这个窗口。token 十几分钟就会换，抓取期间别去动小程序。</div></div>` : `
+        <div><strong>检测到第三方代理设置</strong><br>
+        ${esc(s.env.proxy.foreignText || 'VPN / 其他代理')} 可能影响等待小程序请求，不影响从已有快照生成报告。</div></div>` : `
         <div class="notice info" style="margin-top:20px"><span class="ico">i</span>
-        <div><strong>现在去微信里操作</strong><br>
-        打开「音游街 → 音乐魔方」，点开任意一首曲目的详情页。程序会在下方实时显示进度。</div></div>`}
+        <div><strong>按上方状态查看进度</strong><br>
+        等待小程序请求时，请完成上一步的微信操作。读取记录和生成报告时，请在此查看进度。</div></div>`}
 
       ${!s.busy && s.progress <= 2 ? `
         <div class="notice danger" style="margin-top:12px"><span class="ico">!</span>
-        <div><strong>抓取没有真正启动</strong><br>可能是上一个操作还没结束。点右侧重试，或者退出程序重新打开。</div></div>
+        <div><strong>尚未进入等待</strong><br>若状态没有更新，可重新检查环境，或查看日志。</div></div>
         <div class="actions" style="margin-top:10px">
-          <button class="btn" data-action="retry">重试启动</button>
+          <button class="btn" data-action="retry">重新检查环境</button>
         </div>` : ''}
 
       <div class="activity" data-live="activity">${activityHtml(s)}</div>
 
       <div class="actions">
-        ${s.busy ? '<button class="btn danger" data-action="cancel">取消抓取</button>' : ''}
+        ${s.busy ? '<button class="btn danger" data-action="cancel">取消本次操作</button>' : ''}
         <button class="btn ghost" data-open-logs>查看完整日志</button>
         <span class="muted">${s.run.months ? `月份 ${s.run.months}/${s.run.monthTotal}` : ''}</span>
       </div>
@@ -449,10 +438,16 @@
   }
 
   function captureTitle(s) {
-    if (s.phase === 'rendering') return '正在生成产物';
-    if (s.run.tokenCaptured) return '正在抓取游玩记录';
-    if (s.substage && s.substage.indexOf('重新') >= 0) return '还在等登录请求';
-    return '正在等待微信的登录请求';
+    if (s.phase === 'rendering') return s.progress >= 92 ? '正在归档报告和数据' : '从本机快照生成离线报告';
+    if ((s.substage && s.substage.indexOf('重新') >= 0) || s.run.deadline) return '正在等待小程序请求';
+    if (s.run.tokenCaptured) return '正在获取游玩记录';
+    if (s.progress <= 2) return s.busy ? '正在准备等待小程序请求' : '尚未开始等待';
+    return '正在等待小程序请求';
+  }
+
+  function captureSubstage(s) {
+    if (s.substage === '已截到登录态，微信可以退出了') return '已获取登录态，准备读取记录';
+    return s.substage || '准备中';
   }
 
   function pipeStep(key, label, s) {
@@ -489,10 +484,10 @@
     <div class="panel">
       <div class="done-hero">
         <div>
-          <div class="eyebrow">DONE · 产物已归档</div>
-          <h1>都好了</h1>
-          <p class="lead">${stats.records ? `这次抓到 ${num(stats.records)} 条记录、${num(stats.charts)} 张谱面` : '产物已经保存'}，
-          按时间放进了程序旁边的文件夹。双击 <code>report.html</code> 随时能看。</p>
+          <div class="eyebrow">完成 · 离线报告</div>
+          <h1>报告已生成</h1>
+          <p class="lead">${out && out.dir ? '报告已归档到下方所示目录。' : '本页没有可显示的归档路径。'}
+          双击保存的 <code>report.html</code>，无需启动本程序即可离线查看。</p>
           <div class="summary-line">
             ${stats.playerName ? `<span>玩家 <b>${esc(stats.playerName)}</b></span>` : ''}
             ${stats.records ? `<span>记录 <b>${num(stats.records)}</b></span>` : ''}
@@ -507,9 +502,10 @@
       ${out ? `
         <div class="path-box">
           <code title="${esc(out.dir)}">${esc(out.dir)}</code>
-          <button class="icon-btn" data-copy="${esc(out.dir)}">复制</button>
-          <button class="icon-btn" data-action="open-folder">打开</button>
-        </div>` : ''}
+          <button class="icon-btn" data-copy="${esc(out.dir)}">复制路径</button>
+          <button class="icon-btn" data-action="open-folder">打开文件夹</button>
+        </div>
+        <p class="muted">可在启动时用 <code>--output-dir</code> 指定归档根目录。</p>` : ''}
 
       <div class="files">
         ${files.map(fileCard).join('')}
@@ -517,24 +513,24 @@
 
       <div class="actions">
         <button class="btn primary" data-action="open-report">打开透视报告</button>
-        <button class="btn" data-action="open-folder">打开产物文件夹</button>
-        <a class="btn ghost" href="/asset/report.html" target="_blank" rel="noreferrer">在窗口里预览</a>
+        <button class="btn" data-action="open-folder">打开归档文件夹</button>
+        <a class="btn ghost" href="/asset/report.html" target="_blank" rel="noreferrer">通过本地服务预览</a>
         <span class="spacer"></span>
-        <button class="btn ghost" data-action="again">再抓一次</button>
+        <button class="btn ghost" data-action="again">准备再次获取</button>
       </div>
 
-      <div class="notice ok" style="margin-top:22px">
-        <span class="ico">✓</span>
-        <div><strong>系统代理已经还原</strong><br>
-        根证书还留在信任区，方便下次抓取。如果以后不再用，可以在这里撤销。</div>
+      <div class="notice info" style="margin-top:22px">
+        <span class="ico">i</span>
+        <div><strong>系统设置与本地文件分开管理</strong><br>
+        程序会尝试还原临时修改的系统代理；如需撤销根证书信任，请使用下方的操作。</div>
       </div>
 
       <details class="fold">
-        <summary>不再使用？撤销根证书</summary>
+        <summary>不再使用？撤销根证书信任</summary>
         <div class="body">
-          撤销后，这台电脑不再信任本工具的抓取证书；下次使用需要重新安装。抓取记录不受影响。
+          此操作尝试从系统信任区移除本工具的根证书，不会删除本地证书文件、游玩记录或报告。仅删除证书文件不会撤销系统信任。
           <div class="actions" style="margin-top:12px">
-            <button class="btn sm danger" data-action="uninstall-cert">撤销根证书</button>
+            <button class="btn sm danger" data-action="uninstall-cert">撤销根证书信任</button>
           </div>
         </div>
       </details>
@@ -563,8 +559,8 @@
       <div class="error-top">
         <div class="error-ico">!</div>
         <div style="min-width:0;flex:1">
-          <div class="eyebrow">INTERRUPTED</div>
-          <h2>这一步没走通</h2>
+          <div class="eyebrow">操作中断</div>
+          <h2>当前步骤未完成</h2>
           <div class="error-msg">${esc(e.message)}</div>
           ${e.hint ? `<div class="error-hint">${esc(e.hint)}</div>` : ''}
         </div>
@@ -577,14 +573,16 @@
       </div>
     </div>
     <div class="panel" style="margin-top:16px">
-      <h3>按顺序排查</h3>
+      ${e.retry === 'render' ? `
+      <h3>从现有记录快照重试</h3>
+      <p>此操作只尝试用本机快照生成并归档报告，不会重新等待小程序或联网读取游玩记录。若生成后未能归档，请查看日志并确认输出目录可写。</p>` : `
+      <h3>检查准备情况</h3>
       <ul class="mini-list">
-        <li>微信是登录状态，且能打开「音游街 → 音乐魔方」小程序。</li>
-        <li>Shadowrocket / Clash / Tailscale 这类 VPN 已经停止。</li>
-        <li>点「开始抓取」后，小程序是<strong>重新打开</strong>的，并且点开了任意曲目详情。</li>
-        <li>根证书显示「已信任」；没有的话回到第 2 步重新安装。</li>
-        <li>还不行就展开「运行日志」，把最后几行发出来。</li>
-      </ul>
+        <li>确认本机微信已登录，且能进入「音游街 → 音乐魔方」。</li>
+        <li>确认根证书信任状态，以及是否有 VPN 或其他代理覆盖系统设置。</li>
+        <li>如果等待超时，回看「重开小程序」步骤和运行日志。</li>
+      </ul>`}
+      <p>「还原系统代理」只尝试恢复运行前的代理设置，不会撤销证书信任或删除文件。</p>
     </div>`;
   }
 
@@ -648,33 +646,33 @@
     }
     if (state.busy) {
       dot.classList.add('live');
-      text.textContent = '正在工作 · ' + (state.phase === 'checking' ? '检查环境' : state.phase === 'installing' ? '安装证书' : '处理中');
+      text.textContent = state.phase === 'checking' ? '正在检查环境' : state.phase === 'installing' ? '正在处理证书' : state.phase === 'restoring' ? '正在还原代理' : '正在处理';
       return;
     }
     if (state.env && state.env.checked) {
       if (state.env.cert && state.env.cert.installed) {
         dot.classList.add('ok');
-        text.textContent = '环境就绪';
+        text.textContent = '已检测到证书信任';
       } else {
         dot.classList.add('warn');
-        text.textContent = '证书未安装';
+        text.textContent = '未检测到证书信任';
       }
       return;
     }
-    text.textContent = '正在检查环境';
+    text.textContent = '等待环境检查';
   }
 
   function updateLive() {
     if (!state) return;
     const s = state;
 
-    $$('[data-live="sub"]').forEach((el) => { el.textContent = s.substage || '准备中'; });
+    $$('[data-live="sub"]').forEach((el) => { el.textContent = captureSubstage(s); });
     $$('[data-live="pct"]').forEach((el) => { el.textContent = Math.round(s.progress || 0) + '%'; });
     $$('[data-live="bar"]').forEach((el) => { el.style.width = Math.max(0, Math.min(100, s.progress || 0)) + '%'; });
-    $$('[data-live="stageLabel"]').forEach((el) => { el.textContent = s.substage || '准备中'; });
+    $$('[data-live="stageLabel"]').forEach((el) => { el.textContent = captureSubstage(s); });
     $$('[data-live="records"]').forEach((el) => { el.textContent = num(s.run.records); });
     $$('[data-live="details"]').forEach((el) => { el.textContent = `${num(s.run.details)} / ${num(s.run.detailTotal)}`; });
-    $$('[data-live="token"]').forEach((el) => { el.textContent = s.run.tokenCaptured ? '已截到' : '等待中'; });
+    $$('[data-live="token"]').forEach((el) => { el.textContent = s.run.tokenCaptured ? '已获取' : '尚未获取'; });
     $$('[data-live="elapsed"]').forEach((el) => { el.textContent = duration(s.run.elapsed); });
     $$('[data-live="countdownWrap"]').forEach((el) => { el.hidden = !s.run.deadline; });
     $$('[data-live="playerWrap"]').forEach((el) => { el.hidden = !s.run.playerName; });
@@ -689,7 +687,7 @@
     const pipe = $('[data-live="pipeline"]');
     if (pipe) {
       const parts = [
-        ['wait', '等待登录'], ['crawl', '抓取记录'], ['details', '补全详情'], ['render', '生成产物'],
+        ['wait', '等待请求'], ['crawl', '读取记录'], ['details', '读取详情'], ['render', '生成 HTML'],
       ];
       const p = s.progress || 0;
       const stateOf = (key) => {

@@ -5,12 +5,13 @@
 //   node desktop/build.mjs --plat darwin-x64 --plat win32-x64
 //   node desktop/build.mjs --out dist --version 1.0.1
 //
-// 产物在 dist/<时间戳>/：macOS 是 .app（另附同内容的 zip），Windows 是 .exe + zip。
+// 产物在 dist/<时间戳>-v<版本>/：macOS 是 .app + zip，Windows 是 .exe + zip。
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+import { createDistDir, readVersion, validateVersion } from '../scripts/build-version.mjs';
 
 const DESKTOP = import.meta.dirname;
 const ROOT = path.dirname(DESKTOP);
@@ -18,69 +19,58 @@ const argv = process.argv.slice(2);
 const opt = {
   plats: [],
   out: path.join(ROOT, 'dist'),
-  version: '1.0.0',
+  version: undefined,
   stamp: new Date(),
-  keepZip: true,
 };
+function argValue(i) {
+  const value = argv[i + 1];
+  if (!value || value.startsWith('-')) throw new Error(`${argv[i]} 缺少参数`);
+  return value;
+}
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a === '--plat') opt.plats.push(argv[++i]);
+  if (a === '--plat') opt.plats.push(argValue(i++));
   else if (a.startsWith('--plat=')) opt.plats.push(a.slice(7));
-  else if (a === '--out') opt.out = path.resolve(argv[++i]);
-  else if (a === '--version') opt.version = argv[++i];
+  else if (a === '--out') opt.out = path.resolve(argValue(i++));
+  else if (a === '--version') opt.version = argValue(i++);
+  else if (a.startsWith('--version=')) opt.version = a.slice(10);
   else if (a === '--help' || a === '-h') {
-    console.log('用法：node desktop/build.mjs [--plat darwin-arm64] [--plat win32-x64] [--out dist] [--version 1.0.0]');
+    console.log('用法：node desktop/build.mjs [--plat darwin-arm64] [--plat win32-x64] [--out dist] [--version X.Y.Z]（默认读 VERSION）');
     process.exit(0);
-  }
+  } else throw new Error('不认识的参数：' + a);
 }
-if (!opt.plats.length) opt.plats = ['darwin-arm64', 'win32-x64'];
+opt.version = opt.version === undefined ? readVersion(ROOT) : validateVersion(opt.version);
+opt.plats = opt.plats.length ? [...new Set(opt.plats)] : ['darwin-arm64', 'win32-x64'];
 
 const PLATS = {
-  'darwin-arm64': { goos: 'darwin', goarch: 'arm64', node: 'node', label: 'macOS · Apple 芯片', zip: 'macOS-arm64' },
-  'darwin-x64': { goos: 'darwin', goarch: 'amd64', node: 'node', label: 'macOS · Intel', zip: 'macOS-x64' },
-  'win32-x64': { goos: 'windows', goarch: 'amd64', node: 'node.exe', label: 'Windows · x64', zip: 'Windows-x64' },
+  'darwin-arm64': { goos: 'darwin', goarch: 'arm64', node: 'node', label: 'macOS · Apple 芯片', dir: 'macOS-arm64', slug: 'macos-arm64' },
+  'darwin-x64': { goos: 'darwin', goarch: 'amd64', node: 'node', label: 'macOS · Intel', dir: 'macOS-x64', slug: 'macos-x64' },
+  'win32-x64': { goos: 'windows', goarch: 'amd64', node: 'node.exe', label: 'Windows · x64', dir: 'Windows-x64', slug: 'windows-x64' },
 };
 for (const p of opt.plats) {
-  if (!PLATS[p]) {
+  if (!Object.hasOwn(PLATS, p)) {
     console.error('不认识的平台：' + p + '（可选：' + Object.keys(PLATS).join(' / ') + '）');
     process.exit(1);
   }
 }
 
-const stampText = fmtStamp(opt.stamp);
-const distDir = path.join(opt.out, stampText);
-const buildDir = path.join(DESKTOP, '.build');
 const BUILD_STAMP = opt.stamp.toISOString();
+const PYTHON = process.env.YYJ_PYTHON || 'python3';
+const versionTag = `v${opt.version}`;
+const appName = `音游街抓取-${versionTag}.app`;
+const artifactName = ({ slug }) => `yyj-${versionTag}-${slug}`;
 
 function log(s) { console.log(s); }
-function fmtStamp(d) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
-}
-function rm(target) {
-  const full = path.resolve(target);
-  if (!full.startsWith(path.resolve(DESKTOP)) && !full.startsWith(path.resolve(opt.out))) {
-    throw new Error('拒绝删除：' + full);
-  }
-  fs.rmSync(full, { recursive: true, force: true });
-}
-function copyDir(from, to, filter) {
-  fs.mkdirSync(to, { recursive: true });
-  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
-    const a = path.join(from, e.name);
-    const b = path.join(to, e.name);
-    if (filter && !filter(e.name)) continue;
-    if (e.isDirectory()) copyDir(a, b, filter);
-    else fs.copyFileSync(a, b);
-  }
+function copyDir(from, to) {
+  fs.cpSync(from, to, { recursive: true, filter: (p) => path.basename(p) !== '.DS_Store' });
 }
 function run(cmd, args, opts = {}) {
   log('  $ ' + [cmd, ...args].join(' '));
   return execFileSync(cmd, args, { stdio: 'inherit', ...opts });
 }
-function sha256(file) {
+async function sha256(file) {
   const h = crypto.createHash('sha256');
-  h.update(fs.readFileSync(file));
+  for await (const chunk of fs.createReadStream(file)) h.update(chunk);
   return h.digest('hex');
 }
 function ensureRuntime(plat) {
@@ -94,15 +84,15 @@ function ensureRuntime(plat) {
 }
 
 // 1) 把运行时要用的文件铺进 payload 目录，再压成一个 zip 给 Go embed。
-function stagePayload(plat) {
+function stagePayload(plat, buildDir) {
   const cfg = PLATS[plat];
   const stage = path.join(buildDir, 'payload-' + plat);
-  rm(stage);
   fs.mkdirSync(stage, { recursive: true });
 
   for (const f of ['fetch.mjs', 'report.mjs']) {
     fs.copyFileSync(path.join(ROOT, f), path.join(stage, f));
   }
+  fs.writeFileSync(path.join(stage, 'VERSION'), opt.version + '\n');
   copyDir(path.join(ROOT, 'lib'), path.join(stage, 'lib'));
   copyDir(path.join(ROOT, 'assets'), path.join(stage, 'assets'));
   fs.mkdirSync(path.join(stage, 'data'), { recursive: true });
@@ -127,11 +117,9 @@ function stagePayload(plat) {
   }, null, 1));
 
   // 每个平台一个 zip，绝不能共用 desktop/payload.zip：那会让「先打 Windows、再编译 Mac」
-  // 把 node.exe 嵌进 macOS 包里（或反过来）。Go 构建在独立的 .build/go-<plat>/ 里做。
+  // 把 node.exe 嵌进 macOS 包里（或反过来）。Go 构建在各自的临时目录里做。
   const zipPath = path.join(buildDir, 'payload-' + plat + '.zip');
-  try { fs.unlinkSync(zipPath); } catch {}
-  const py = process.env.YYJ_PYTHON || 'python3';
-  execFileSync(py, ['-c', `
+  execFileSync(PYTHON, ['-c', `
 import os, sys, zipfile
 root, out = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
@@ -144,17 +132,16 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
 `, stage, zipPath], { stdio: 'inherit' });
   const mb = (fs.statSync(zipPath).size / 1048576).toFixed(1);
   log('  payload：' + mb + ' MB');
-  return zipPath;
+  return { zipPath, runtime };
 }
 
 // 2) 编译 Go 单文件：源码 + 本平台 payload.zip 复制到独立目录，带 -tags yyjpayload。
-function buildBinary(plat, zipPath) {
+function buildBinary(plat, zipPath, buildDir) {
   const cfg = PLATS[plat];
   const srcDir = path.join(buildDir, 'go-' + plat);
-  rm(srcDir);
   fs.mkdirSync(srcDir, { recursive: true });
   for (const name of fs.readdirSync(DESKTOP)) {
-    if (name.endsWith('.go') || name === 'go.mod') {
+    if ((name.endsWith('.go') && !name.endsWith('_test.go')) || name === 'go.mod') {
       fs.copyFileSync(path.join(DESKTOP, name), path.join(srcDir, name));
     }
   }
@@ -185,20 +172,15 @@ function buildBinary(plat, zipPath) {
 function usageText(plat) {
   const cfg = PLATS[plat];
   const mac = cfg.goos === 'darwin';
-  return `\uFEFF音游街抓取 · ${cfg.label}
+  return `\uFEFF音游街抓取 ${versionTag} · ${cfg.label}
 ========================================
 
 这是一个自带运行时的单文件程序，目标电脑不需要安装 Node.js、Python 或其他东西。
 
 【第一次打开】
-${mac ? `1. 双击「音游街抓取.app」。如果 macOS 提示「无法验证开发者」：
-   右键点 App →「打开」→ 在弹窗里再点「打开」；
-   或打开「系统设置 → 隐私与安全性」，点「仍要打开」。
-   如果提示「已损坏」或一直打不开，在终端执行：
-     xattr -dr com.apple.quarantine "/Applications/音游街抓取.app"
-2. 程序会打开一个操作窗口，跟着窗口里的步骤走。` : `1. 双击「音游街抓取.exe」。如果 SmartScreen 提示「Windows 已保护你的电脑」：
-   点「更多信息」→「仍要运行」。
-2. 程序会打开一个操作窗口，跟着窗口里的步骤走。`}
+${mac ? `1. 解压后双击「${appName}」。本版本使用临时签名，未经 Apple 公证。` : `1. 解压后双击「${artifactName(cfg)}.exe」。本版本未签名。`}
+2. 如果系统拦截，请先核对下载来源和 SHA-256 校验和。来源不明或校验不一致时不要运行。
+3. 程序会打开引导窗口，可按界面提示检查状态。
 
 【每一步做什么】
   1. 准备      检查证书、代理、微信和浏览器
@@ -206,7 +188,7 @@ ${mac ? `1. 双击「音游街抓取.app」。如果 macOS 提示「无法验证
   3. 登录微信  确认微信已登录、VPN 已停止、小程序能打开
   4. 重开小程序 完全关掉「音游街」再重新打开，点开任意曲目详情
   5. 抓取      等 1~3 分钟，界面会实时显示进度
-  6. 完成      产物按时间命名，放在程序旁边的文件夹里
+  6. 完成      产物按时间和版本命名，放在程序旁边的文件夹里
 
 【产物】
   report.html          透视报告（双击打开，断网也能看；含玩家昵称和头像）
@@ -223,42 +205,27 @@ ${mac ? `1. 双击「音游街抓取.app」。如果 macOS 提示「无法验证
 `;
 }
 
-async function main() {
-  const py = process.env.YYJ_PYTHON || 'python3';
-  try {
-    execFileSync(py, ['-c', 'import zipfile'], { stdio: 'ignore' });
-  } catch {
-    throw new Error('打包需要 Python 3 的 zipfile（用于写 payload.zip）。没有 python3 时设置 YYJ_PYTHON 指向可用的解释器。');
-  }
-  fs.mkdirSync(distDir, { recursive: true });
-  fs.mkdirSync(buildDir, { recursive: true });
-  log('构建 ' + opt.version + ' → ' + distDir);
-  const sums = [];
+function macOSMinimum(...binaries) {
+  const versions = binaries.map((binary) => {
+    const out = execFileSync('/usr/bin/vtool', ['-show-build', binary], { encoding: 'utf8' });
+    const min = out.match(/^\s*(?:minos|version)\s+(\d+\.\d+(?:\.\d+)?)$/m)?.[1];
+    if (!min) throw new Error('无法读取 macOS 最低系统版本：' + binary);
+    return min;
+  });
+  return versions.sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0];
+}
 
-  for (const plat of opt.plats) {
-    const cfg = PLATS[plat];
-    log('');
-    log('=== ' + plat + '（' + cfg.label + '）===');
-    const payload = stagePayload(plat);
-    const bin = buildBinary(plat, payload);
-    const usagePath = path.join(buildDir, 'usage-' + plat + '.txt');
-    fs.writeFileSync(usagePath, usageText(plat), 'utf8');
-    const platDir = path.join(distDir, cfg.zip);
-    fs.mkdirSync(platDir, { recursive: true });
-
-    if (cfg.goos === 'darwin') {
-      // 在 /tmp 里组装/签名/压 zip：工作区在 iCloud/FileProvider 下，
-      // 系统会不断给 .app 加 FinderInfo，codesign --strict 会因此失败。
-      const work = fs.mkdtempSync(path.join(os.tmpdir(), 'yyj-app-'));
-      const app = path.join(work, '音游街抓取.app');
-      const macos = path.join(app, 'Contents', 'MacOS');
-      const res = path.join(app, 'Contents', 'Resources');
-      fs.mkdirSync(macos, { recursive: true });
-      fs.mkdirSync(res, { recursive: true });
-      fs.copyFileSync(bin, path.join(macos, 'YYJ'));
-      fs.chmodSync(path.join(macos, 'YYJ'), 0o755);
-      fs.copyFileSync(path.join(DESKTOP, 'assets', 'AppIcon.icns'), path.join(res, 'AppIcon.icns'));
-      fs.writeFileSync(path.join(app, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+function packageMac({ bin, zip, platDir, scratch, minVersion, usage }) {
+  // 在系统临时目录里签名，避免 FileProvider 给 .app 加 FinderInfo。
+  const app = path.join(scratch, appName);
+  const macos = path.join(app, 'Contents', 'MacOS');
+  const res = path.join(app, 'Contents', 'Resources');
+  fs.mkdirSync(macos, { recursive: true });
+  fs.mkdirSync(res, { recursive: true });
+  fs.copyFileSync(bin, path.join(macos, 'YYJ'));
+  fs.chmodSync(path.join(macos, 'YYJ'), 0o755);
+  fs.copyFileSync(path.join(DESKTOP, 'assets', 'AppIcon.icns'), path.join(res, 'AppIcon.icns'));
+  fs.writeFileSync(path.join(app, 'Contents', 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -272,7 +239,7 @@ async function main() {
   <key>CFBundleShortVersionString</key><string>${opt.version}</string>
   <key>CFBundleVersion</key><string>${opt.version}</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
-  <key>LSMinimumSystemVersion</key><string>11.0</string>
+  <key>LSMinimumSystemVersion</key><string>${minVersion}</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSRequiresAquaSystemAppearance</key><false/>
@@ -280,51 +247,72 @@ async function main() {
 </dict>
 </plist>
 `);
-      fs.writeFileSync(path.join(app, 'Contents', 'PkgInfo'), 'APPL????');
-      fs.writeFileSync(path.join(app, 'Contents', 'Resources', '使用说明.txt'), usageText(plat), 'utf8');
-      // iCloud/FileProvider 目录会给 .app 加 FinderInfo，codesign --strict 会判成
-      // "resource fork, Finder information, or similar detritus not allowed"。
-      // 签名前和打包前各清一次；ditto 再用 --noextattr，保证 zip 里是干净的。
-      try { execFileSync('/usr/bin/xattr', ['-cr', app], { stdio: 'ignore' }); } catch {}
-      try {
-        run('codesign', ['--force', '--deep', '--sign', '-', app]);
-      } catch {
-        log('  !! 临时签名失败（不影响本机运行；分发到别的 Mac 时可能被 Gatekeeper 拦）');
-      }
-      try { execFileSync('/usr/bin/xattr', ['-cr', app], { stdio: 'ignore' }); } catch {}
-      const zip = path.join(platDir, '音游街抓取-' + cfg.zip + '.zip');
-      try { fs.unlinkSync(zip); } catch {}
-      run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--keepParent', app, zip]);
-      const finalApp = path.join(platDir, '音游街抓取.app');
-      rm(finalApp);
-      run('ditto', ['--norsrc', '--noextattr', app, finalApp]);
-      log('  打包：' + path.basename(zip) + '（' + (fs.statSync(zip).size / 1048576).toFixed(1) + ' MB）');
-      sums.push([path.relative(distDir, zip), sha256(zip)]);
-      fs.rmSync(work, { recursive: true, force: true });
-    } else {
-      const exe = path.join(platDir, '音游街抓取-' + cfg.zip + '.exe');
-      fs.copyFileSync(bin, exe);
-      sums.push([path.relative(distDir, exe), sha256(exe)]);
-      const zip = path.join(platDir, '音游街抓取-' + cfg.zip + '.zip');
-      try { fs.unlinkSync(zip); } catch {}
-      const py = process.env.YYJ_PYTHON || 'python3';
-      execFileSync(py, ['-c', `
-import sys, zipfile
+  fs.writeFileSync(path.join(app, 'Contents', 'PkgInfo'), 'APPL????');
+  fs.writeFileSync(path.join(res, '使用说明.txt'), usage, 'utf8');
+  run('codesign', ['--force', '--deep', '--sign', '-', app]);
+  run('codesign', ['--verify', '--deep', '--strict', app]);
+  run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--keepParent', app, zip]);
+  run('ditto', ['--norsrc', '--noextattr', app, path.join(platDir, appName)]);
+}
+
+function packageWindows(zip, exe, usagePath) {
+  execFileSync(PYTHON, ['-c', `
+import os, sys, zipfile
 out, exe, doc = sys.argv[1], sys.argv[2], sys.argv[3]
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-    z.write(exe, '音游街抓取.exe')
+    z.write(exe, os.path.basename(exe))
     z.write(doc, '使用说明.txt')
 `, zip, exe, usagePath], { stdio: 'inherit' });
-      log('  打包：' + path.basename(zip) + '（' + (fs.statSync(zip).size / 1048576).toFixed(1) + ' MB）');
-      sums.push([path.relative(distDir, zip), sha256(zip)]);
+}
+
+async function main() {
+  try {
+    execFileSync(PYTHON, ['-c', 'import zipfile'], { stdio: 'ignore' });
+  } catch {
+    throw new Error('打包需要 Python 3 的 zipfile；可用 YYJ_PYTHON 指定解释器。');
+  }
+  if (opt.plats.some((plat) => PLATS[plat].goos === 'darwin') && process.platform !== 'darwin') {
+    throw new Error('macOS 包需要在 macOS 上构建，以完成系统兼容性检查与签名。');
+  }
+  const distDir = createDistDir(opt.out, opt.version, opt.stamp);
+  log('构建 ' + versionTag + ' → ' + distDir);
+  const sums = [];
+  for (const plat of opt.plats) {
+    const cfg = PLATS[plat];
+    log(`\n=== ${plat}（${cfg.label}）===`);
+    const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), 'yyj-build-'));
+    try {
+      const { zipPath, runtime } = stagePayload(plat, buildDir);
+      const bin = buildBinary(plat, zipPath, buildDir);
+      const platDir = path.join(distDir, cfg.dir);
+      fs.mkdirSync(platDir);
+      const usage = usageText(plat);
+      const usagePath = path.join(platDir, '使用说明.txt');
+      fs.writeFileSync(usagePath, usage, 'utf8');
+      const stem = path.join(platDir, artifactName(cfg));
+      const zip = stem + '.zip';
+      if (cfg.goos === 'darwin') {
+        packageMac({ bin, zip, platDir, scratch: buildDir, minVersion: macOSMinimum(bin, runtime), usage });
+      } else {
+        const exe = stem + '.exe';
+        fs.copyFileSync(bin, exe);
+        packageWindows(zip, exe, usagePath);
+        sums.push([path.relative(distDir, exe), await sha256(exe)]);
+      }
+      sums.push([path.relative(distDir, zip), await sha256(zip)]);
+      log(`  完成：${path.basename(zip)}（${(fs.statSync(zip).size / 1048576).toFixed(1)} MB）`);
+    } finally {
+      fs.rmSync(buildDir, { recursive: true, force: true });
     }
-    log('  完成：' + cfg.label);
   }
 
-  // 通用的文字说明 + 校验和
-  fs.writeFileSync(path.join(distDir, '使用说明.txt'), usageText(opt.plats[0]), 'utf8');
+  const downloads = opt.plats.map((plat) => {
+    const cfg = PLATS[plat];
+    return `${cfg.label}：${cfg.dir}/${artifactName(cfg)}.zip（详细说明在该平台目录）`;
+  });
+  fs.writeFileSync(path.join(distDir, '使用说明.txt'), `\uFEFF音游街抓取 ${versionTag}\n\n${downloads.join('\n')}\n`, 'utf8');
   fs.writeFileSync(path.join(distDir, 'SHA256SUMS.txt'),
-    sums.map(([name, hash]) => hash + '  ' + name).join('\n') + '\n', 'utf8');
+    sums.map(([name, hash]) => hash + '  ' + name.split(path.sep).join('/')).join('\n') + '\n', 'utf8');
 
   log('');
   log('全部完成：' + distDir);

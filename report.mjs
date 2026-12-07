@@ -1,11 +1,7 @@
 // 游玩 & jubility 透视板生成器
 //
 // 一份快照进，一个自包含的网页出（out/report.html），双击就能看，不联网、不需要服务器、
-// 不依赖任何前端库。页面里四个区：
-//   概览      —— 看图 + 自动生成的结论要点 + 最近的成绩刷新
-//   游玩透视  —— 行/列/度量随便换的透视表，外加时段、星期、成绩段、重复度分布
-//    jubility 透视 —— best60 两个池子逐槽拆解、结构占比、门槛与候选、边际收益、目标规划、进出榜历史
-//   谱面库 / 明细 —— 每张谱面的个人最佳（含与同定数水平的差、潜力），以及 1000+ 条原始记录
+// 不依赖任何前端库。页面分为概览、游玩统计、best60、成绩对比、谱面库和游玩明细。
 //
 // 同时导出 Excel/Numbers 直接能开的 CSV 和一份人读的 SUMMARY.md 到 out/pivot/。
 //
@@ -170,7 +166,7 @@ function buildPayload(m, meta) {
       comboRate: r.comboRate, nps: r.nps, ex: r.ex, pb: m.dayModel.best.get(r.chart) === r },
   ]);
   const charts = m.chartTable.map((c) => ({
-    sid: c.sid, d: c.d, lv: c.lv,
+    sid: c.sid, d: c.d, lv: c.lv, scope: c.scope,
     br: c.bestRate, bR: c.bestRating, bS: c.bestScore, gr: c.bestGrade,
     p: c.plays, vp: c.validPlays, in: c.inBest60,
     cut: c.cutoff, gap: c.gapToCutoff, rte: c.rateToEnter,
@@ -195,6 +191,7 @@ function buildPayload(m, meta) {
       first: m.dayModel.daily[0].date,
       last: m.dayModel.daily.at(-1).date,
       total: m.currentTotal,
+      poolSize: TOP_N,
       gens,
     },
     songs, recs, charts,
@@ -217,17 +214,17 @@ function best60Table(list, title, note) {
       <td class="name">${songText(c.title)}</td>
       <td><span class="diff-${DIFF_NAME[c.d]}">${DIFF_NAME[c.d]}</span></td>
       <td class="n">${c.lv}</td>
-      <td class="n">${f2(c.rate)}</td>
+       <td class="n">${f2(c.rate)}%</td>
       <td class="n"><b>${f1(c.rating)}</b></td>
       <td class="n">${f2(share)}%</td>
       <td class="n">${f2(sensitivity(c.lv))}</td>
     </tr>`;
   }).join('');
   return `<div class="card">
-    <h2>${esc(title)} <span class="muted" style="font-size:13px;font-weight:400">合计 ${f1(total)}</span></h2>
+    <h3 class="card-title">${esc(title)} <span class="muted" style="font-size:13px;font-weight:400">合计 ${f1(total)}</span></h3>
     <p class="hint">${note}</p>
     <div class="scroll tall"><table>
-      <thead><tr><th class="n">#</th><th>曲目</th><th>难度</th><th class="n">定数</th><th class="n">达成率</th><th class="n">单曲值</th><th class="n">占比</th><th class="n">+1% 收益</th></tr></thead>
+      <thead><tr><th scope="col" class="n">池内排名</th><th scope="col">曲目</th><th scope="col">难度</th><th scope="col" class="n">定数</th><th scope="col" class="n">达成率</th><th scope="col" class="n">单曲值</th><th scope="col" class="n">池内占比</th><th scope="col" class="n" title="达成率提高 1 个百分点时的单曲值增量">提分收益</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
   </div>`;
@@ -316,10 +313,12 @@ function renderHtml(m, meta, opts) {
       <details class="download-menu" id="report-downloads">
         <summary class="btn">导出</summary>
         <div class="download-list">
+          ${opts.chartFile || opts.posterFile ? '<div class="download-heading">图表</div>' : ''}
           ${opts.chartFile ? `<a href="${opts.chartFile}" target="_blank" rel="noreferrer">横版看板</a>` : ''}
           ${opts.posterFile ? `<a href="${opts.posterFile}" target="_blank" rel="noreferrer">手机长图</a>` : ''}
-          <a href="pivot/plays.csv" download>明细 CSV</a>
-          <a href="pivot/charts.csv" download>谱面 CSV</a>
+          <div class="download-heading">数据文件</div>
+          <a href="pivot/plays.csv" download>游玩明细 CSV</a>
+          <a href="pivot/charts.csv" download>谱面库 CSV</a>
           <a href="pivot/best60.csv" download>best60 CSV</a>
           <a href="pivot/SUMMARY.md" target="_blank" rel="noreferrer">文字摘要</a>
         </div>
@@ -340,7 +339,7 @@ function renderHtml(m, meta, opts) {
       </div>
       <h1>游玩报告</h1>
       <div class="period">${first.date} — ${last.date}</div>
-      <div class="sub">${intc(m.rows.length)} 次游玩 · ${m.chartTable.length} 张谱面 · ${new Set(m.rows.map((r) => r.sid)).size} 首曲目 · ${d.length} 个游玩日</div>
+      <div class="sub">${intc(m.rows.length)} 局 · ${m.chartTable.length} 张谱面 · ${new Set(m.rows.map((r) => r.sid)).size} 首曲目 · ${d.length} 个游玩日</div>
     </div>
     <div class="hero-score">
       <span>best60 合计</span><strong>${f1(last.total)}</strong>
@@ -350,22 +349,27 @@ function renderHtml(m, meta, opts) {
 
   <div class="kpis">${kpi}</div>
 
-  <nav class="tabs">
-    <button data-tab="overview" aria-selected="true">概览</button>
-    <button data-tab="play" aria-selected="false">游玩透视</button>
-    <button data-tab="jubility" aria-selected="false">jubility 透视</button>
-    <button data-tab="compare" aria-selected="false">进步与对比</button>
-    <button data-tab="library" aria-selected="false">谱面库</button>
-    <button data-tab="detail" aria-selected="false">明细记录</button>
+  <nav class="tabs" aria-label="报告目录">
+    <button type="button" data-tab="overview" aria-controls="tab-overview" aria-selected="true">概览</button>
+    <button type="button" data-tab="play" aria-controls="tab-play" aria-selected="false">游玩统计</button>
+    <button type="button" data-tab="jubility" aria-controls="tab-jubility" aria-selected="false">best60</button>
+    <button type="button" data-tab="compare" aria-controls="tab-compare" aria-selected="false">成绩对比</button>
+    <button type="button" data-tab="library" aria-controls="tab-library" aria-selected="false">谱面库</button>
+    <button type="button" data-tab="detail" aria-controls="tab-detail" aria-selected="false">游玩明细</button>
   </nav>
 
+  <main class="report-main">
   <!-- ============ 概览 ============ -->
-  <section class="panel on" id="tab-overview">
+  <section class="panel on" id="tab-overview" aria-labelledby="heading-overview">
+    <header class="panel-heading">
+      <h2 id="heading-overview">概览</h2>
+      <p class="hint">看累计 best60 的变化，以及最近取得的个人最佳。</p>
+    </header>
     <div class="card">
       <div class="trend-header">
         <div>
-          <h2>best60 趋势</h2>
-          <p class="hint">点选曲线上的日期，查看当天记录。</p>
+          <h3 class="card-title">best60 逐日趋势</h3>
+          <p class="hint">曲线上每个点对应一个游玩日；点击即可查看当日记录。</p>
         </div>
         <form id="trend-date" class="trend-date">
           <select aria-label="选择游玩日">${d.slice().reverse().map((day) => `<option value="${day.date}">${day.date}</option>`).join('')}</select>
@@ -376,65 +380,68 @@ function renderHtml(m, meta, opts) {
     </div>
     <div class="grid2">
       <div class="card">
-        <h2>关键数据</h2>
+        <h3 class="card-title">快照要点</h3>
         <ul class="bullets">${insights(m)}</ul>
       </div>
       <div class="card">
-        <h2>近期个人最佳</h2>
+        <h3 class="card-title">近期个人最佳</h3>
         ${recentRows ? `<div class="scroll"><table>
-          <thead><tr><th>日期</th><th>曲目</th><th>难度</th><th class="n">达成率</th><th class="n">单曲值</th></tr></thead>
+          <thead><tr><th scope="col">达成日期</th><th scope="col">曲目</th><th scope="col">难度</th><th scope="col" class="n">达成率</th><th scope="col" class="n">单曲值</th></tr></thead>
           <tbody>${recentRows}</tbody>
         </table></div>` : '<p class="note">当前快照暂无有效成绩。</p>'}
       </div>
     </div>
   </section>
 
-  <!-- ============ 游玩透视 ============ -->
-  <section class="panel" id="tab-play">
+  <!-- ============ 游玩统计 ============ -->
+  <section class="panel" id="tab-play" aria-labelledby="heading-play">
+    <header class="panel-heading">
+      <h2 id="heading-play">游玩统计</h2>
+      <p class="hint">按日期、难度等维度汇总游玩记录，下方另有全快照的逐日、习惯和判定统计。</p>
+    </header>
     <div class="card">
-      <h2>透视表</h2>
-      <p class="hint">点击单元格或行列合计可查看对应记录。日期、难度、分类、世代和关键词在透视与明细中共用。</p>
-      <div class="controls">
-        <label class="f">行 <select id="pv-row"></select></label>
-        <label class="f">列 <select id="pv-col"></select></label>
-        <label class="f">度量 <select id="pv-meas"></select></label>
-        <span class="sep"></span>
-        <label class="f">从 <input type="date" id="f-from"></label>
-        <label class="f">到 <input type="date" id="f-to"></label>
-        <label class="f">世代 <select id="f-gen"></select></label>
-        <label class="f">搜 <input type="search" id="f-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
+      <h3 class="card-title">交叉统计（透视表）</h3>
+      <p class="hint">点击表格里的数值或合计可查看对应记录。筛选与「游玩明细」共用，不影响本页其他统计。</p>
+      <div class="controls" role="group" aria-labelledby="pv-layout-label">
+        <strong class="control-label" id="pv-layout-label">统计口径</strong>
+        <label class="f">行维度 <select id="pv-row"></select></label>
+        <label class="f">列维度 <select id="pv-col"></select></label>
+        <label class="f">指标 <select id="pv-meas"></select></label>
       </div>
-      <div class="controls">
-        <button class="chip" data-diff="1" aria-pressed="false">BASIC</button>
-        <button class="chip" data-diff="2" aria-pressed="false">ADVANCED</button>
-        <button class="chip" data-diff="3" aria-pressed="false">EXTREME</button>
-        <span class="sep"></span>
-        <button class="chip" data-scope="0" aria-pressed="false">COMMON</button>
-        <button class="chip" data-scope="1" aria-pressed="false">PICK UP</button>
-        <span class="sep"></span>
-        <button class="chip" data-preset="month,diff,plays">月 × 难度</button>
-        <button class="chip" data-preset="lvBand,grade,plays">定数段 × 成绩段</button>
-        <button class="chip" data-preset="gen,diff,avgRate">世代 × 难度（平均达成率）</button>
-        <button class="chip" data-preset="hour,dow,plays">时段 × 星期</button>
-        <button class="chip" data-preset="diff,grade,maxRating">难度 × 成绩段（最佳单曲值）</button>
+      <div class="controls" role="group" aria-labelledby="pv-filter-label">
+        <strong class="control-label" id="pv-filter-label">筛选范围</strong>
+        <label class="f">起始日期 <input type="date" id="f-from"></label>
+        <label class="f">结束日期 <input type="date" id="f-to"></label>
+        <label class="f">世代 <select id="f-gen"></select></label>
+        <label class="f">关键词 <input type="search" id="f-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
+      </div>
+      <div class="controls" role="group" aria-labelledby="pv-chips-label">
+        <strong class="control-label" id="pv-chips-label">难度与榜池</strong>
+        <button type="button" class="chip" data-diff="1" aria-pressed="false">BASIC</button>
+        <button type="button" class="chip" data-diff="2" aria-pressed="false">ADVANCED</button>
+        <button type="button" class="chip" data-diff="3" aria-pressed="false">EXTREME</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" class="chip" data-scope="0" aria-pressed="false">COMMON</button>
+        <button type="button" class="chip" data-scope="1" aria-pressed="false">PICK UP</button>
+      </div>
+      <div class="controls" role="group" aria-labelledby="pv-presets-label">
+        <strong class="control-label" id="pv-presets-label">常用组合</strong>
+        <button type="button" class="chip" data-preset="month,diff,plays">月份 × 难度</button>
+        <button type="button" class="chip" data-preset="lvBand,grade,plays">定数段 × 成绩段</button>
+        <button type="button" class="chip" data-preset="gen,diff,avgRate">世代 × 难度（平均达成率）</button>
+        <button type="button" class="chip" data-preset="hour,dow,plays">时段 × 星期</button>
+        <button type="button" class="chip" data-preset="diff,grade,maxRating">难度 × 成绩段（最佳单曲值）</button>
       </div>
       <div id="pv-summary" class="note"></div>
       <div class="scroll" id="pv-out"></div>
     </div>
 
-    <div class="grid4">
-      <div class="card"><h2>时段分布</h2><p class="hint">按小时（UTC+8）</p>${barSvg(hours, { w: 320, h: 120 })}</div>
-      <div class="card"><h2>星期分布</h2><p class="hint">按星期统计局数</p>${barSvg(dows, { w: 320, h: 120 })}</div>
-      <div class="card"><h2>成绩段分布</h2><p class="hint">按分数划分成绩段</p>${barSvg(grades, { w: 320, h: 120 })}</div>
-      <div class="card"><h2>重复游玩</h2><p class="hint">同一张谱面打了多少次</p>${barSvg(replay.distribution.slice(0, 10).map((x) => ({ k: x.times + '次', v: x.n })), { w: 320, h: 120 })}</div>
-    </div>
-
     <div class="card">
-      <h2>逐日一览</h2>
-      <p class="hint">每个游玩日一行：局数、有效局、HARD/FC/EXC 局数、新谱面、刷新数、入榜门槛、best60 合计与增量、平均达成率${m.delay.n ? '，以及当天的平均判定延迟（负值＝判定偏早；这个字段只有部分日子的局有，没数据的日子显示 —）' : '（这份快照没有判定延迟数据，重新抓一次才会有）'}。</p>
+      <h3 class="card-title">逐日汇总</h3>
+      <p class="hint">点击日期可查看当日记录。0 分计入总局数，不计入有效局；新谱面指当天首次取得有效成绩的谱面。${m.delay.n ? '延迟仅统计有数据的局，负值表示偏早。' : ''}</p>
       <div class="scroll" style="max-height:460px"><table>
-        <thead><tr><th>游玩日</th><th class="n">局数</th><th class="n">有效</th>${m.modes.hasData ? '<th class="n">HARD</th><th class="n">FC</th><th class="n">EXC</th>' : ''}<th class="n">新谱面</th><th class="n">刷新 PB</th>
-        <th class="n">榜内最低</th><th class="n">best60</th><th class="n">增量</th><th class="n">平均达成率</th>${m.delay.n ? '<th class="n">判定延迟 ms（负=早）</th>' : ''}</tr></thead>
+        <thead><tr><th scope="col">游玩日</th><th scope="col" class="n">总局数</th><th scope="col" class="n">有效局数</th>${m.modes.hasData ? '<th scope="col" class="n">HARD 局数</th><th scope="col" class="n">FC 局数</th><th scope="col" class="n">EXC 局数</th>' : ''}<th scope="col" class="n">新谱面</th><th scope="col" class="n">刷新个人最佳</th>
+        <th scope="col" class="n">榜内最低单曲值</th><th scope="col" class="n">best60 合计</th><th scope="col" class="n">较上一游玩日</th><th scope="col" class="n">有效局平均达成率</th>${m.delay.n ? '<th scope="col" class="n">平均判定延迟（ms）</th>' : ''}</tr></thead>
         <tbody>${m.dayModel.daily.slice().reverse().map((d) => `<tr>
           <td><a href="#detail" data-day="${d.date}">${d.date}</a></td><td class="n">${d.plays}</td><td class="n">${d.validPlays}</td>
           ${m.modes.hasData ? `<td class="n">${d.hardPlays || ''}</td><td class="n">${d.fcPlays || ''}</td><td class="n">${d.excPlays || ''}</td>` : ''}
@@ -446,18 +453,41 @@ function renderHtml(m, meta, opts) {
       </table></div>
     </div>
 
-    ${m.quality.n ? `<div class="card">
-      <h2>判定质量</h2>
-      <p class="hint">从每局的 perfect / great / good / poor / miss 算出来的：非 PERFECT 率越低越准，MISS 率是断谱比例，连击率＝最大连击 ÷ 物量，密度＝物量 ÷ 曲长。</p>
+    <div class="grid4">
+      <div class="card"><h3 class="card-title">时段分布</h3><p class="hint">各小时的游玩局数（UTC+8）</p>${barSvg(hours, { w: 320, h: 120 })}</div>
+      <div class="card"><h3 class="card-title">星期分布</h3><p class="hint">每周各天的游玩局数</p>${barSvg(dows, { w: 320, h: 120 })}</div>
+      <div class="card"><h3 class="card-title">成绩段分布</h3><p class="hint">按分数划分成绩段</p>${barSvg(grades, { w: 320, h: 120 })}</div>
+      <div class="card"><h3 class="card-title">重复游玩分布</h3><p class="hint">按游玩次数统计谱面张数</p>${barSvg(replay.distribution.slice(0, 10).map((x) => ({ k: x.times + '次', v: x.n })), { w: 320, h: 120 })}</div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">上机习惯</h3>
+      <p class="hint">相邻记录间隔超过 30 分钟，算作新的一次上机。日均局数按实际游玩日计算。</p>
       <div class="grid4">
-        <div class="kpi"><div class="k">非 PERFECT 率</div><div class="v">${f2(m.quality.offRate * 100)}<em>%</em></div><div class="n">${m.quality.n} 局有判定数据</div></div>
-        <div class="kpi"><div class="k">MISS 率</div><div class="v">${f2(m.quality.missRate * 100)}<em>%</em></div><div class="n">断谱占比</div></div>
+        <div class="kpi"><div class="k">上机次数</div><div class="v">${habits.sessions}</div><div class="n">单次中位数 ${f1(habits.medianSessionSongs)} 局 / ${f1(habits.medianSessionMin)} 分钟</div></div>
+        <div class="kpi warm"><div class="k">单次最多局数</div><div class="v">${habits.maxSessionSongs}<em>局</em></div><div class="n">单次最长 ${f1(habits.maxSessionMin)} 分钟</div></div>
+        <div class="kpi"><div class="k">游玩日</div><div class="v">${habits.days}<em>天</em></div><div class="n">跨度 ${habits.spanDays} 天 · 日均 ${f1(habits.playsPerDay)} 局</div></div>
+        <div class="kpi green"><div class="k">重复游玩的谱面</div><div class="v">${replay.repeatCharts}<em>张</em></div><div class="n">只打过一局 ${replay.onceOnly} 张 · 最多 ${replay.maxReplay} 局</div></div>
+      </div>
+      <h4 class="card-subtitle">游玩最多的谱面</h4>
+      <div class="scroll" style="max-height:240px;display:inline-block;max-width:100%"><table class="compact">
+        <thead><tr><th scope="col">谱面</th><th scope="col" class="n">局数</th></tr></thead>
+        <tbody>${replay.top.map((x) => `<tr><td class="name">${esc(x.name)}</td><td class="n">${x.times}</td></tr>`).join('')}</tbody>
+      </table></div>
+    </div>
+
+    ${m.quality.n ? `<div class="card">
+      <h3 class="card-title">判定质量</h3>
+      <p class="hint">GREAT～POOR 占比不包含 MISS，两项均以总判定数为分母。连击率＝最大连击 ÷ 物量；密度＝物量 ÷ 曲长。</p>
+      <div class="grid4">
+        <div class="kpi"><div class="k">GREAT～POOR 占比</div><div class="v">${f2(m.quality.offRate * 100)}<em>%</em></div><div class="n">${m.quality.n} 局有判定数据</div></div>
+        <div class="kpi"><div class="k">MISS 率</div><div class="v">${f2(m.quality.missRate * 100)}<em>%</em></div><div class="n">MISS ÷ 总判定数</div></div>
         <div class="kpi"><div class="k">连击率</div><div class="v">${f2(m.quality.comboRate * 100)}<em>%</em></div><div class="n">最大连击 ÷ 物量</div></div>
         <div class="kpi"><div class="k">平均密度</div><div class="v">${f2(m.quality.nps)}<em>物量/秒</em></div><div class="n">FAST/SLOW ${m.quality.fastBias > 0 ? '偏早' : '偏晚'} ${f2(Math.abs(m.quality.fastBias) * 100)}%</div></div>
       </div>
-      <h3>按定数段</h3>
+      <h4 class="card-subtitle">判定质量按定数段</h4>
       <div class="scroll" style="max-height:none"><table>
-        <thead><tr><th>定数段</th><th class="n">局数</th><th class="n">非 PERFECT 率</th><th class="n">MISS 率</th><th class="n">连击率</th><th class="n">平均达成率</th></tr></thead>
+        <thead><tr><th scope="col">定数段</th><th scope="col" class="n">样本局数</th><th scope="col" class="n">GREAT～POOR 占比</th><th scope="col" class="n">MISS 率</th><th scope="col" class="n">连击率</th><th scope="col" class="n">平均达成率</th></tr></thead>
         <tbody>${['≤7', '8 – 8.9', '9 – 9.9', '≥10'].map((bandKey) => {
           const rs = m.rows.filter((r) => lvBand(r.lv) === bandKey && r.offRate != null);
           if (!rs.length) return '';
@@ -469,12 +499,11 @@ function renderHtml(m, meta, opts) {
             <td class="n">${f2(avg((r) => r.rate))}%</td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      ${m.delay.n ? `<h3>抢拍检查</h3>
-      <p class="hint" style="margin-bottom:10px">负值＝判定偏早（抢拍）。把 <b>−3 ms 以下</b>算明显抢拍、<b>+3 ms 以上</b>算明显拖拍：
-        这份快照里 <b>${f1(m.delay.earlyShare)}%</b> 的局在抢拍、<b>${f1(m.delay.lateShare)}%</b> 在拖拍，
-        整体 <b>${m.delay.avg >= 0 ? '+' : ''}${f1(m.delay.avg)} ms</b>${m.delay.byDiff[3] && m.delay.byDiff[3].avg < -6 ? '，而且难度越高抢得越早（EXTREME ' + f1(m.delay.byDiff[3].avg) + ' ms）' : ''}。</p>
+      ${m.delay.n ? `<h4 class="card-subtitle">逐日判定延迟（ms）</h4>
+      <p class="hint" style="margin-bottom:10px">仅统计有延迟数据的局：明显偏早（&lt; −3 ms）<b>${f1(m.delay.earlyShare)}%</b>，明显偏晚（&gt; +3 ms）<b>${f1(m.delay.lateShare)}%</b>，
+        平均 <b>${m.delay.avg >= 0 ? '+' : ''}${f1(m.delay.avg)} ms</b>${m.delay.byDiff[3] && m.delay.byDiff[3].avg < -6 ? '（EXTREME 平均 ' + f1(m.delay.byDiff[3].avg) + ' ms）' : ''}。</p>
       <div class="scroll" style="max-height:none"><table>
-        <thead><tr><th>游玩日</th><th class="n">BASIC</th><th class="n">ADVANCED</th><th class="n">EXTREME</th><th class="n">全部</th><th class="n">局数</th></tr></thead>
+        <thead><tr><th scope="col">游玩日</th><th scope="col" class="n">BASIC</th><th scope="col" class="n">ADVANCED</th><th scope="col" class="n">EXTREME</th><th scope="col" class="n">当日平均</th><th scope="col" class="n">样本局数</th></tr></thead>
         <tbody>${m.dayModel.daily.filter((d) => d.delayN > 0).slice().reverse().map((d) => {
           const cell = (x) => (x ? `${x.avg >= 0 ? '+' : ''}${f1(x.avg)}<span class="muted" style="font-size:11px"> (${x.n})</span>` : '<span class="muted">—</span>');
           return `<tr><td>${d.date}</td>
@@ -485,11 +514,11 @@ function renderHtml(m, meta, opts) {
             <td class="n muted">${d.delayN}</td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      <p class="note">括号里是当天该难度有延迟数据的局数；样本只有一两局的格子别太当真。</p>` : ''}
+      <p class="note">括号内为该难度当天有延迟数据的局数。样本少时仅供参考。</p>` : ''}
 
-      ${m.delay.n ? `<h3>判定延迟 × 难度</h3>
+      ${m.delay.n ? `<h4 class="card-subtitle">判定延迟按难度</h4>
       <div class="scroll" style="max-height:none"><table>
-        <thead><tr><th>难度</th><th class="n">局数</th><th class="n">平均延迟 ms</th><th class="n">非 PERFECT 率</th><th class="n">平均达成率</th></tr></thead>
+        <thead><tr><th scope="col">难度</th><th scope="col" class="n">样本局数</th><th scope="col" class="n">平均延迟（ms）</th><th scope="col" class="n">GREAT～POOR 占比</th><th scope="col" class="n">平均达成率</th></tr></thead>
         <tbody>${[1, 2, 3].map((dd) => {
           const rs = m.rows.filter((r) => r.d === dd && r.delay != null);
           if (!rs.length) return '';
@@ -500,10 +529,11 @@ function renderHtml(m, meta, opts) {
             <td class="n">${f2(av((r) => r.rate))}%</td></tr>`;
         }).join('')}</tbody>
       </table></div>
-      <p class="note">负值＝判定偏早（抢拍）。定数越高越偏早，和「非 PERFECT 率」负相关 —— 越早按，判定越容易脏。</p>` : ''}
-      <h3>最不准的谱面（按最佳一局算，至少 2 局）</h3>
+      <p class="note">负值表示偏早，正值表示偏晚。差异也可能受机台和设定影响。</p>` : ''}
+      <h4 class="card-subtitle">GREAT～POOR 占比最高的谱面</h4>
+      <p class="hint">只看至少游玩 2 局、且个人最佳有判定数据的谱面。</p>
       <div class="scroll" style="max-height:320px"><table>
-        <thead><tr><th>曲目</th><th>难度</th><th class="n">定数</th><th class="n">非 PERFECT 率</th><th class="n">MISS 率</th><th class="n">达成率</th></tr></thead>
+        <thead><tr><th scope="col">曲目</th><th scope="col">难度</th><th scope="col" class="n">定数</th><th scope="col" class="n">GREAT～POOR 占比</th><th scope="col" class="n">MISS 率</th><th scope="col" class="n">达成率</th></tr></thead>
         <tbody>${m.chartTable.filter((c) => c.offRate != null && c.plays >= 2).sort((a, b) => b.offRate - a.offRate).slice(0, 10).map((c) => `<tr>
           <td class="name">${songText(c.title)}</td><td><span class="diff-${c.diffName}">${c.diffName}</span></td>
           <td class="n">${c.lv}</td><td class="n">${f2(c.offRate * 100)}%</td>
@@ -511,95 +541,89 @@ function renderHtml(m, meta, opts) {
       </table></div>
     </div>` : ''}
 
-    <div class="card">
-      <h2>上机习惯</h2>
-      <p class="hint">会话切分：相邻两条记录间隔超过 30 分钟算新的一次上机。${m.rows.some((r) => r.fc) ? '本快照含 FC 标记，明细里会显示。' : '本快照没带 FC / 判定数据（重抓一次才会有）。'}</p>
-      <div class="grid4">
-        <div class="kpi"><div class="k">上机次数</div><div class="v">${habits.sessions}</div><div class="n">中位 ${f1(habits.medianSessionSongs)} 首 / ${f1(habits.medianSessionMin)} 分钟</div></div>
-        <div class="kpi warm"><div class="k">单次最长</div><div class="v">${habits.maxSessionSongs}<em>首</em></div><div class="n">${f1(habits.maxSessionMin)} 分钟</div></div>
-        <div class="kpi"><div class="k">游玩日</div><div class="v">${habits.days}<em>天</em></div><div class="n">跨度 ${habits.spanDays} 天 · 日均 ${f1(habits.playsPerDay)} 次</div></div>
-        <div class="kpi green"><div class="k">重复谱面</div><div class="v">${replay.repeatCharts}<em>张</em></div><div class="n">只打过一次 ${replay.onceOnly} 张 · 最多 ${replay.maxReplay} 次</div></div>
-      </div>
-      <h3>打最多的谱面</h3>
-      <div class="scroll" style="max-height:240px;display:inline-block;max-width:100%"><table class="compact">
-        <thead><tr><th>曲目</th><th class="n">次数</th></tr></thead>
-        <tbody>${replay.top.map((x) => `<tr><td class="name">${esc(x.name)}</td><td class="n">${x.times}</td></tr>`).join('')}</tbody>
-      </table></div>
-    </div>
   </section>
 
-  <!-- ============ jubility 透视 ============ -->
-  <section class="panel" id="tab-jubility">
-    ${best60Table(m.dayModel.finalCommon, 'COMMON 前 30', '服务端口径：COMMON 分类里取最高的 30 张。')}
-    ${best60Table(m.dayModel.finalPick, 'PICK UP 前 30', '解禁 I / 音乐魔方 / Ave.（2026-06-30 前）与解禁 II（之后）归到这一池。')}
+  <!-- ============ best60 ============ -->
+  <section class="panel" id="tab-jubility" aria-labelledby="heading-jubility">
+    <header class="panel-heading">
+      <h2 id="heading-jubility">best60</h2>
+      <p class="hint">COMMON 和 PICK UP 各取单曲值最高的 ${TOP_N} 张谱面。查看当前构成、入榜差距和提分估算。</p>
+    </header>
 
     <div class="card">
-      <h2>结构分解</h2>
-      <p class="hint">60 个槽位的单曲值（合计 ${f1(last.total)}）按四个角度看：难度、定数段、世代、池子。</p>
+      <h3 class="card-title">榜单构成</h3>
+      <p class="hint">当前 ${last.members} 张在榜谱面合计 ${f1(last.total)}；百分比表示各组占 best60 总值的比例。</p>
       <div class="grid2">
         <div>
-          <h3>按难度</h3>${breakdownHtml(m.breakdowns.diff)}
-          <h3>按定数段</h3>${breakdownHtml(m.breakdowns.lvBand)}
+          <h4 class="card-subtitle">按难度</h4>${breakdownHtml(m.breakdowns.diff)}
+          <h4 class="card-subtitle">按定数段</h4>${breakdownHtml(m.breakdowns.lvBand)}
         </div>
         <div>
-          <h3>按世代</h3>${breakdownHtml(m.breakdowns.gen)}
-          <h3>两个池子</h3>${breakdownHtml(m.breakdowns.scope, { color: 'var(--warm)' })}
+          <h4 class="card-subtitle">按世代</h4>${breakdownHtml(m.breakdowns.gen)}
+          <h4 class="card-subtitle">按榜池</h4>${breakdownHtml(m.breakdowns.scope, { color: 'var(--warm)' })}
         </div>
       </div>
     </div>
+
+    ${best60Table(m.dayModel.finalCommon, `COMMON 前 ${TOP_N}`, '提分收益指达成率提高 1 个百分点时的单曲值增量。')}
+    ${best60Table(m.dayModel.finalPick, `PICK UP 前 ${TOP_N}`, 'PICK UP 随活动规则调整：2026-06-30 前为解禁 I、音乐魔方和 Ave.，之后为解禁 II。')}
 
     <div class="grid2">
       <div class="card">
-        <h2>离入榜最近的谱面</h2>
-        <p class="hint">按「还差多少单曲值」排序。达成率那一列是把差额折算回你需要打到的达成率。</p>
+        <h3 class="card-title">入榜候选</h3>
+        <p class="hint">按距各自榜池门槛的单曲值差排序；目标达成率由对应门槛反推。</p>
         <div class="scroll" style="max-height:460px"><table>
-          <thead><tr><th>曲目</th><th>难度</th><th class="n">定数</th><th class="n">现在单曲值</th><th class="n">差入榜</th><th class="n">需要达成率</th><th class="n">现在达成率</th></tr></thead>
+          <thead><tr><th scope="col">曲目</th><th scope="col">难度</th><th scope="col" class="n">定数</th><th scope="col" class="n">最佳单曲值</th><th scope="col" class="n">入榜单曲值差</th><th scope="col" class="n">目标达成率</th><th scope="col" class="n">最佳达成率</th></tr></thead>
           <tbody>${candRows}</tbody>
         </table></div>
       </div>
       <div class="card">
-        <h2>边际收益：+1% 达成率值多少</h2>
-        <p class="hint">单曲值 = 定数 × 12.5 × 达成率 / 99。定数越高，同样多的达成率越值钱。</p>
+        <h3 class="card-title">在榜谱面提分收益</h3>
+        <p class="hint">估算达成率提高 1 个百分点的单曲值增量：定数 × 12.5 ÷ 99，未计入取整。</p>
         <div class="scroll" style="max-height:460px"><table>
-          <thead><tr><th>曲目</th><th>难度</th><th class="n">定数</th><th class="n">现在达成率</th><th class="n">+1% 换</th></tr></thead>
+          <thead><tr><th scope="col">曲目</th><th scope="col">难度</th><th scope="col" class="n">定数</th><th scope="col" class="n">最佳达成率</th><th scope="col" class="n">单曲值增量</th></tr></thead>
           <tbody>${marginalRows}</tbody>
         </table></div>
       </div>
     </div>
 
     <div class="card">
-      <h2>目标规划</h2>
-      <p class="hint">两种模型：<b>同定数×难度基准</b>＝把每张谱面拉到你在「同定数 + 同难度」上的中位水平（乐观上限）；<b>每首 +N%</b>＝每张谱面只提固定百分点（保守）。按「单位工作量换到的 jubility」排序。</p>
+      <h3 class="card-title">best60 目标规划</h3>
+      <p class="hint">可按同定数、同难度谱面的个人最佳达成率中位数估算，也可假设每张谱面提高固定百分点。两个榜池分别计算净增量，结果仅供参考。</p>
       <div class="controls">
-        <label class="f">目标合计 <input type="number" id="plan-target" step="10" min="0"></label>
-        <label class="f">模型 <select id="plan-mode"><option value="bench">同定数×难度基准</option><option value="step">每首 +N%</option></select></label>
-        <label class="f">每首提 <input type="number" id="plan-step" value="3" step="0.5" min="0.5" max="10"> %</label>
+        <label class="f">目标 best60 <input type="number" id="plan-target" step="10" min="0"></label>
+        <label class="f">估算方式 <select id="plan-mode"><option value="bench">同定数 × 难度基准</option><option value="step">固定提高达成率</option></select></label>
+        <label class="f">每张谱面提高 <input type="number" id="plan-step" value="3" step="0.5" min="0.5" max="10"> 个百分点</label>
       </div>
       <div id="plan-out"></div>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <h2>六维短板</h2>
-        <p class="hint">先把「定数越高越难」抹平（减去同定数中位达成率），再看哪类谱面拖后腿。数值是「高特征组 − 低特征组」的平均差，单位是百分点；样本里 80% 以上的谱面 hold/handTrip 是 0，这两项只能当参考。</p>
+        <h3 class="card-title">六维谱面表现</h3>
+        <p class="hint">先扣除同定数、同难度基准，再比较各特征高组与低组的平均表现（高组减低组，单位：百分点）。长押、出张若多数为零，仅供参考。</p>
         ${weakRows}
-        <p class="note">接近 0 = 没有明显偏科；明显为负 = 这类特征你打得比同定数水平差。</p>
+        <p class="note">负值表示该特征较强的谱面相对表现较弱；接近 0 表示两组差异不明显。</p>
       </div>
       <div class="card">
-        <h2>进出榜历史</h2>
-        <p class="hint">最近 12 个游玩日的 best60 成员变动。</p>
+        <h3 class="card-title">进出榜历史</h3>
+        <p class="hint">最近 12 个有对照数据的游玩日，与上一游玩日比较。</p>
         <div class="scroll" style="max-height:420px"><table>
-          <thead><tr><th>日期</th><th>进榜</th><th>出榜</th></tr></thead>
+          <thead><tr><th scope="col">游玩日</th><th scope="col">进榜谱面</th><th scope="col">出榜谱面</th></tr></thead>
           <tbody>${churnRows}</tbody>
         </table></div>
       </div>
     </div>
   </section>
 
-  <section class="panel" id="tab-compare">
+  <!-- ============ 成绩对比 ============ -->
+  <section class="panel" id="tab-compare" aria-labelledby="heading-compare">
+    <header class="panel-heading">
+      <h2 id="heading-compare">成绩对比</h2>
+      <p class="hint">比较自己的两个时段，或导入好友摘要。只比较双方在相同模式下都有有效成绩的谱面，每张权重相同。</p>
+    </header>
     <div class="card">
-      <h2>进步与对比</h2>
-      <p class="hint">按曲目 ID、难度和模式配对。只纳入有有效成绩的共同谱面，每张谱面的权重相同。</p>
+      <h3 class="card-title">选择对比范围</h3>
       <form id="compare-form">
         <div class="controls">
           <label class="f">比较对象 <select id="compare-type"><option value="period">自己 · 两个时段</option><option value="peer">我与好友</option></select></label>
@@ -622,10 +646,10 @@ function renderHtml(m, meta, opts) {
       <div id="compare-result" hidden>
         <p class="note" id="compare-coverage"></p>
         <dl class="drill-metrics compare-metrics" id="compare-metrics"></dl>
-        <h3>分难度与定数段</h3>
+        <h4 class="card-subtitle">按难度与定数段汇总</h4>
         <div class="scroll" id="compare-bands"></div>
-        <h3>逐谱面对比</h3>
-        <p class="hint">最佳看突破，中位数看日常发挥。波动是中间 50% 达成率的跨度，双方各至少 5 个有效局才显示。判定延迟与 MISS 率各需至少 3 局有值，延迟也受机台和设定影响。点击局数可查看自己的对应记录。</p>
+        <h4 class="card-subtitle">逐谱面对比</h4>
+        <p class="hint">最佳达成率反映单局上限，中位数反映日常发挥。波动为中间 50% 的达成率跨度（双方各至少 5 个有效局）；判定延迟和 MISS 率各需双方至少 3 局有值。点击局数可查看自己的对应记录。</p>
         <div class="controls">
           <label class="f">排序 <select id="compare-sort">
             <option value="gain">最佳达成率差 · 从高到低</option>
@@ -640,19 +664,23 @@ function renderHtml(m, meta, opts) {
   </section>
 
   <!-- ============ 谱面库 ============ -->
-  <section class="panel" id="tab-library">
+  <section class="panel" id="tab-library" aria-labelledby="heading-library">
+    <header class="panel-heading">
+      <h2 id="heading-library">谱面库</h2>
+      <p class="hint">每张打过的谱面一行：个人最佳、游玩局数、在榜情况和提分潜力。</p>
+    </header>
     <div class="card">
-      <h2>谱面库</h2>
-      <p class="hint">每张打过的谱面一行：个人最佳、次数、进出榜、与同定数基准的差、按基准估算的潜力。点曲名跳到该曲的每次游玩记录。</p>
+      <h3 class="card-title">已游玩谱面</h3>
+      <p class="hint">点击表头排序，点击曲名查看该难度的游玩记录。潜力是达到同定数、同难度基准时预计增加的单曲值。</p>
       <div class="controls">
-        <label class="f">看 <select id="lib-filter">
-          <option value="all">全部</option>
-          <option value="in">只看在榜</option>
-          <option value="out">只看未在榜</option>
-          <option value="pot">只看有潜力（&gt;1）</option>
-          <option value="nopb">只看 0 分</option>
+        <label class="f">筛选 <select id="lib-filter">
+          <option value="all">全部谱面</option>
+          <option value="in">当前在榜</option>
+          <option value="out">当前未在榜</option>
+          <option value="pot">预计单曲值增量 &gt; 1</option>
+          <option value="nopb">无有效成绩</option>
         </select></label>
-        <label class="f">搜 <input type="text" id="lib-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
+        <label class="f">关键词 <input type="text" id="lib-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
         <span id="lib-summary" class="note"></span>
       </div>
       <div class="scroll" id="lib-out" style="max-height:640px"></div>
@@ -660,16 +688,19 @@ function renderHtml(m, meta, opts) {
   </section>
 
   <!-- ============ 明细 ============ -->
-  <section class="panel" id="tab-detail">
+  <section class="panel" id="tab-detail" aria-labelledby="heading-detail">
+    <header class="panel-heading">
+      <h2 id="heading-detail">游玩明细</h2>
+      <p class="hint">按时间倒序显示，每页 60 条。点击曲名展开该局的判定与连击等数据。</p>
+    </header>
     <div class="card">
-      <h2>明细记录</h2>
-      <p class="hint">点击曲名查看单局判定。每页 60 条，最新的记录排在前面。</p>
+      <h3 class="card-title">单局记录</h3>
       <div class="drill-context" id="drill-context" hidden>
-        <strong id="drill-label" tabindex="-1"></strong><button class="btn" id="drill-clear">退出下钻</button>
+        <strong id="drill-label" tabindex="-1"></strong><button class="btn" id="drill-clear">退出当前查看范围</button>
       </div>
       <div class="drill-summary" id="drill-summary" hidden></div>
       <div class="controls">
-        <label class="f">搜 <input type="search" id="rec-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
+        <label class="f">关键词 <input type="search" id="rec-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
         <button class="btn" id="rec-prev">上一页</button>
         <button class="btn" id="rec-next">下一页</button>
         <span id="rec-summary" class="note"></span>
@@ -680,12 +711,13 @@ function renderHtml(m, meta, opts) {
       <div class="scroll" id="rec-out" style="max-height:640px"></div>
     </div>
   </section>
+  </main>
 
-  <footer class="note" style="margin-top:8px">
+  <footer class="note report-footer">
     <span id="selfcheck" class="tag">自检中…</span>
-    <span style="margin-left:10px">数据只在这台机器上：${
-      '音游街游玩记录快照 ' + esc((meta.fetchedAt || '').slice(0, 10)) + '，单曲 jubility 取服务端 rating，best60 = 累积历史最佳（COMMON / PICK UP 各 30 张）。'
-    }</span>
+    ${opts.version ? `<span>工具版本：v${esc(opts.version)}</span>` : ''}
+    <span>快照日期：${esc((meta.fetchedAt || '').slice(0, 10)) || '未知'}</span>
+    <span>报告可离线查看。单曲值优先采用服务端数值，best60 按快照中的历史最佳计算。</span>
   </footer>
 </div>
 <dialog id="theme-picker" aria-labelledby="theme-heading">
@@ -808,30 +840,30 @@ function main() {
     process.exit(1);
   }
   const raw = JSON.parse(fs.readFileSync(opts.data, 'utf8'));
-  const metaDir = STATE_DIR;
+  const metaDir = path.dirname(path.resolve(opts.data));
   let meta = {};
   try { meta = JSON.parse(fs.readFileSync(path.join(metaDir, 'fetch-meta.json'), 'utf8')); } catch {}
   const songMeta = loadMeta(HERE, { fs, path });
   const rows = normalize(raw, songMeta);
   if (!rows.length) { console.error('快照里没有可用记录'); process.exit(1); }
   const m = buildModel(rows, songMeta);
-  m.player = loadPlayer(STATE_DIR);
-  // 报告里要用的两张表在模型里已经有，这里补一个零分统计
-  m.zeroCount = rows.filter((r) => !r.valid).length;
+  m.player = loadPlayer(metaDir);
 
   const files = exportCsv(m, meta);
   console.log('CSV / MD：' + PIVOT_DIR + '（' + files.length + ' 个）');
 
   if (opts.csvOnly) return;
 
+  let version = '';
+  try { version = fs.readFileSync(path.join(HERE, 'VERSION'), 'utf8').trim(); } catch {}
   const image = (base) => [base + '.png', base + '.svg'].find((name) => fs.existsSync(path.join(OUT_DIR, name)));
-  const html = renderHtml(m, meta, { chartFile: image('jubility-curve'), posterFile: image('mobile-poster') });
+  const html = renderHtml(m, meta, { version, chartFile: image('jubility-curve'), posterFile: image('mobile-poster') });
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(OUT_HTML, html);
   const fsum = fontSummary();
   if (fsum.ok) console.log('  内嵌字体：' + fsum.faces + ' 个 face / ' + (fsum.bytes / 1024).toFixed(0) + ' KB（' + (fsum.sources || []).join('、') + '）');
   else console.log('  !! 字体：' + fsum.reason + '（网页回落系统字体）');
-  console.log('透视板：' + OUT_HTML + '（' + (html.length / 1024).toFixed(0) + ' KB，单文件）');
+  console.log('透视板：' + OUT_HTML + '（' + (Buffer.byteLength(html) / 1024).toFixed(0) + ' KB，单文件）');
 
   if (opts.open && process.platform === 'darwin') {
     try { execFileSync('open', [OUT_HTML], { stdio: 'ignore' }); } catch {}

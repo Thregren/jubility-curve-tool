@@ -5,7 +5,7 @@
 - **一个可执行文件**：Go 宿主 + 内嵌 Node 22 运行时 + 完整抓取/报告脚本 + 字体。
 - **引导式窗口**：本地起一个 HTTP 服务，用 Chrome/Edge 的 app 模式打开无地址栏窗口；
   依次带你「检查环境 → 装证书 → 登录微信 → 重开小程序 → 抓取 → 生成 HTML 报告」。
-- **产物按时间归档**：每次运行在程序旁边创建 `YYYY-MM-DD_HH-MM-SS/`，里面是 `report.html`、CSV、原始快照和玩家资料。
+- **产物按时间和版本归档**：每次运行创建 `YYYY-MM-DD_HH-MM-SS-v<版本>/`，里面是 `report.html`、CSV、原始快照和玩家资料。
 - **玩家昵称与头像**：抓取开始时额外请求 `player_info`，头像下载到 `state/avatar.*`，直接嵌进 `report.html` 顶部。
 
 ## 构建
@@ -14,31 +14,32 @@
 # 两个平台（macOS arm64 + Windows x64）
 node desktop/build.mjs
 
-# 只打一个
+# 只打一个，或一次构建三个平台
 node desktop/build.mjs --plat darwin-arm64
-node desktop/build.mjs --plat darwin-x64 --plat win32-x64 --out dist
+node desktop/build.mjs --plat darwin-arm64 --plat darwin-x64 --plat win32-x64
 
-# 指定版本号/输出目录
+# 覆盖默认版本号（默认取根目录 VERSION）或指定输出目录
 node desktop/build.mjs --version 1.0.1 --out dist
 ```
 
 前置条件：
 
-- Go ≥ 1.22；
-- `runtime/<平台>/node[.exe]`，缺了会自动跑 `scripts/fetch-runtime.mjs` 下载 Node 22（约 110 MB）；
+- Go ≥ 1.22、Node ≥ 20.11；
+- `runtime/<平台>/node[.exe]`，缺了会自动跑 `scripts/fetch-runtime.mjs`；
 - Python 3（只用 `zipfile` 把 payload 压成 zip；用 `YYJ_PYTHON` 可指定解释器）；
-- 打 macOS 包需要 `codesign`（ad-hoc 签名）和 `ditto`，都是系统自带。
+- 打 macOS 包需要在 macOS 上运行，并有 `codesign`（ad-hoc 签名）、`ditto` 和 `vtool`（读取宿主与内嵌 Node 要求的最低系统版本，取较高者）。
 
 产物：
 
 ```
-dist/<时间戳>/
-  音游街抓取-macOS-arm64.zip     # .app 的 zip
-  音游街抓取.app                # 可直接双击
-  音游街抓取-Windows-x64.zip     # exe + 使用说明
-  音游街抓取-Windows-x64.exe
-  使用说明.txt
-  SHA256SUMS.txt
+dist/<时间戳>-v<版本>/
+  macOS-arm64/yyj-v<版本>-macos-arm64.zip
+  macOS-arm64/音游街抓取-v<版本>.app
+  macOS-x64/yyj-v<版本>-macos-x64.zip
+  Windows-x64/yyj-v<版本>-windows-x64.zip  # exe + 使用说明
+  Windows-x64/yyj-v<版本>-windows-x64.exe
+  使用说明.txt                          # 各平台文件索引
+  SHA256SUMS.txt                        # 相对于本目录
 ```
 
 ## 结构
@@ -53,8 +54,8 @@ dist/<时间戳>/
 | `web/` | 引导界面（原生 HTML/CSS/JS，无外部依赖） |
 | `build.mjs` | 打 payload.zip、逐平台隔离编译、组装 .app/zip |
 
-`desktop/build.mjs` 会把源码和**本平台的** `payload.zip` 复制到 `.build/go-<plat>/` 再编译，
-不会共用一个 `desktop/payload.zip`（否则很容易把 `node.exe` 嵌进 macOS 包）。
+`desktop/build.mjs` 会把源码和**本平台的** `payload.zip` 复制到独立的系统临时目录再编译，
+各平台和各次构建都不会共用同一个 `desktop/payload.zip`。临时目录在构建结束后清理。
 普通 `go build` 会用 `payload_stub.go`，只用于 IDE 补全/编译检查，不能分发。
 
 ## 运行时目录
@@ -97,7 +98,7 @@ dist/<时间戳>/
 5. **Windows 未签名**。首启会释放约 87 MB `node.exe` 到 `%LOCALAPPDATA%`，SmartScreen/杀软可能拦；
    介意的用户可以自己签名。
 6. **macOS 未公证**。ad-hoc 签名；从网上下载后如果提示「无法验证开发者」或「已损坏」，
-   右键打开，或 `xattr -dr com.apple.quarantine "/Applications/音游街抓取.app"`。
+   请先核对下载来源和校验和；使用对应平台压缩包附带的说明。
 
 ## 验证清单
 
@@ -107,5 +108,5 @@ dist/<时间戳>/
 - [ ] `fetch.mjs --ca-uninstall` 后 `cert.installed` 为 false
 - [ ] 用一份合成 `state/records.json` + `player.json`/头像点「重新生成」：`report.html` 顶部带昵称和头像，且不再生成 PNG/SVG
 - [ ] 产物 `data/` 里有 `player.json` 和 `avatar.*`
-- [ ] 产物按 `YYYY-MM-DD_HH-MM-SS` 命名，且不会混入上一轮的旧文件
+- [ ] 产物按 `YYYY-MM-DD_HH-MM-SS-v<版本>` 命名，且不会混入上一轮的旧文件
 - [ ] 抓取取消/退出后 `networksetup -getautoproxyurl Wi-Fi` 回到 `Enabled: No`

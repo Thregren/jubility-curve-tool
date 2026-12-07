@@ -66,7 +66,6 @@ type EnvInfo struct {
 	Arch         string    `json:"arch"`
 	PlatformText string    `json:"platformText"`
 	Browser      string    `json:"browser"`
-	QuickLook    bool      `json:"quickLook"`
 	WeChat       bool      `json:"wechat"`
 	Cert         CertInfo  `json:"cert"`
 	Proxy        ProxyInfo `json:"proxy"`
@@ -297,7 +296,6 @@ func (a *App) nodeCommand(ctx context.Context, script string, args []string) *ex
 	env := childEnv()
 	env = append(env,
 		"YYJ_PROGRESS=1",
-		"YYJ_NO_OPEN=1",
 		"YYJ_PARENT_WATCH=1",
 		"YYJ_CERT_DIR="+filepath.Join(a.dataRoot, "certs"),
 		"YYJ_STATE_DIR="+a.stateDir,
@@ -493,7 +491,6 @@ func (a *App) applyStatus(st map[string]any) {
 		Arch:         str(st["arch"]),
 		PlatformText: str(st["platformText"]),
 		Browser:      str(st["browser"]),
-		QuickLook:    boolean(st["quickLook"]),
 		WeChat:       boolean(st["wechat"]),
 		CheckedAt:    time.Now().Format("15:04:05"),
 	}
@@ -534,9 +531,6 @@ func (a *App) applyStatus(st map[string]any) {
 		a.logf("warn", "根证书：已生成，但还没装进信任区")
 	} else {
 		a.logf("info", "根证书：还没生成（安装时会自动生成）")
-	}
-	if env.Browser == "" && !env.QuickLook {
-		a.logf("warn", "没有找到可用的出图浏览器（Chrome / Edge / Brave）")
 	}
 }
 
@@ -957,8 +951,9 @@ func (a *App) renderOutputs(ctx context.Context) {
 
 	// 清掉上一轮的 out/，避免旧图/旧报告混进这次归档。
 	outDir := filepath.Join(a.appDir, "out")
-	if strings.HasPrefix(outDir, a.appDir+string(os.PathSeparator)) {
-		_ = os.RemoveAll(outDir)
+	if err := os.RemoveAll(outDir); err != nil {
+		a.fail("render", "无法清理上一次的临时输出："+shortError(err), "检查程序数据目录是否可写。")
+		return
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		a.fail("render", "无法准备输出目录："+shortError(err), "检查程序目录是否可写。")
@@ -976,7 +971,7 @@ func (a *App) renderOutputs(ctx context.Context) {
 	}
 	a.setProgress(92)
 
-	a.setState(func(s *State) { s.Substage = "正在把产物归档到时间目录" })
+	a.setState(func(s *State) { s.Substage = "正在保存报告和数据到归档目录" })
 	out, err := a.archiveOutput(started)
 	if err != nil {
 		a.fail("render", "产物已生成，但归档失败："+shortError(err), "确认程序所在目录可写，或者用启动参数 --output-dir 指定一个目录。")
@@ -1017,15 +1012,8 @@ func (a *App) archiveOutput(started time.Time) (*OutputInfo, error) {
 	if !fileExists(filepath.Join(src, "report.html")) {
 		return nil, errors.New("没有找到 out/report.html")
 	}
-	base := started.Format("2006-01-02_15-04-05")
-	dir := filepath.Join(a.outputRoot, base)
-	for n := 2; ; n++ {
-		if _, err := os.Stat(dir); os.IsNotExist(err) {
-			break
-		}
-		dir = filepath.Join(a.outputRoot, fmt.Sprintf("%s-%d", base, n))
-	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	dir, err := reserveArchiveDir(a.outputRoot, started, buildVersion)
+	if err != nil {
 		return nil, err
 	}
 	rollback := func(err error) (*OutputInfo, error) {
@@ -1061,12 +1049,33 @@ func (a *App) archiveOutput(started time.Time) (*OutputInfo, error) {
 		}
 	}
 	logs := a.snapshot().Logs
-	writeText(filepath.Join(dir, "运行日志.txt"), formatLogs(logs))
 	stats := a.statsFromMeta()
-	writeText(filepath.Join(dir, "说明.txt"), readmeText(a, stats, started))
+	if err := os.WriteFile(filepath.Join(dir, "运行日志.txt"), []byte(formatLogs(logs)), 0o644); err != nil {
+		return rollback(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "说明.txt"), []byte(readmeText(a, stats, started)), 0o644); err != nil {
+		return rollback(err)
+	}
 	info := &OutputInfo{Dir: dir, CreatedAt: started.Format("2006-01-02 15:04:05"), Stats: stats}
 	info.Files = collectOutputFiles(dir)
 	return info, nil
+}
+
+// 原子占用目录名：同秒的两次运行不能覆盖彼此，无法写入时立即返回错误。
+func reserveArchiveDir(root string, started time.Time, version string) (string, error) {
+	base := started.Format("2006-01-02_15-04-05") + "-v" + version
+	name := base
+	for n := 2; ; n++ {
+		dir := filepath.Join(root, name)
+		err := os.Mkdir(dir, 0o755)
+		if err == nil {
+			return dir, nil
+		}
+		if !errors.Is(err, os.ErrExist) {
+			return "", err
+		}
+		name = fmt.Sprintf("%s-%d", base, n)
+	}
 }
 
 func (a *App) statsFromMeta() *DataInfo {
@@ -1077,21 +1086,11 @@ func (a *App) statsFromMeta() *DataInfo {
 	if err != nil {
 		return nil
 	}
-	var m struct {
-		Records      int    `json:"records"`
-		Charts       int    `json:"charts"`
-		Days         int    `json:"days"`
-		First        string `json:"first"`
-		Last         string `json:"last"`
-		FetchedAt    string `json:"fetchedAt"`
-		DetailFailed int    `json:"detailFailed"`
-		PlayerName   string `json:"playerName"`
-		PlayerAvatar string `json:"playerAvatar"`
-	}
+	var m DataInfo
 	if json.Unmarshal(b, &m) != nil {
 		return nil
 	}
-	return &DataInfo{Records: m.Records, Charts: m.Charts, Days: m.Days, First: m.First, Last: m.Last, FetchedAt: m.FetchedAt, DetailFailed: m.DetailFailed, PlayerName: m.PlayerName, PlayerAvatar: m.PlayerAvatar}
+	return &m
 }
 
 func collectOutputFiles(dir string) []OutputFile {
@@ -1110,7 +1109,7 @@ func collectOutputFiles(dir string) []OutputFile {
 		n := 0
 		var size int64
 		for _, e := range entries {
-			if !e.IsDir() {
+			if e.Type().IsRegular() && filepath.Ext(e.Name()) == ".csv" {
 				n++
 				if st, err := e.Info(); err == nil {
 					size += st.Size()
@@ -1138,6 +1137,7 @@ func readmeText(a *App, stats *DataInfo, started time.Time) string {
 	b.WriteString("\uFEFF")
 	b.WriteString("音游街 · 游玩 & jubility 透视\n")
 	b.WriteString("========================================\n\n")
+	b.WriteString("工具版本：v" + buildVersion + "\n")
 	b.WriteString("生成时间：" + started.Format("2006-01-02 15:04:05") + "\n")
 	if p := playerNameOf(a.stateDir); p != "" {
 		b.WriteString("玩家：" + p + "\n")
@@ -1227,11 +1227,6 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return cerr
-}
-
-func writeText(path, text string) {
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	_ = os.WriteFile(path, []byte(text), 0o644)
 }
 
 // ---------- 用户动作 ----------

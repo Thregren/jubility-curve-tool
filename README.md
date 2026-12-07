@@ -13,12 +13,12 @@
 
 ## 单文件桌面版（推荐给不装 Node 的人）
 
-`dist/<时间戳>/` 下是打包好的桌面版：macOS 双击 `音游街抓取.app`，Windows 双击
-`音游街抓取-Windows-x64.exe`。程序自带 Node 运行时，打开一个引导窗口，带你走
+`dist/<时间戳>-v<版本>/` 下是打包好的桌面版：macOS 双击 `音游街抓取-v<版本>.app`，Windows 双击
+`yyj-v<版本>-windows-x64.exe`。程序自带 Node 运行时，打开一个引导窗口，带你走
 「检查环境 → 装根证书 → 登录微信 → 重开小程序 → 抓取 → 生成 HTML 报告」。
-桌面版**只生成 HTML 报告**（含 CSV / 原始快照），不生成 PNG/SVG 图片。产物按运行时间放在程序旁边的 `YYYY-MM-DD_HH-MM-SS/` 目录里。
+桌面版不另存 PNG/SVG 图表；报告、CSV 和原始快照归档到 `YYYY-MM-DD_HH-MM-SS-v<版本>/`。报告文件名仍为 `report.html`，页脚标注工具版本。
 
-从源码重打：`node desktop/build.mjs`（详见 [desktop/README.md](desktop/README.md)）。
+从源码重打：`node desktop/build.mjs`。桌面和 CLI 打包默认读取仓库根目录的 `VERSION`（详见 [desktop/README.md](desktop/README.md)）。
 
 ## 开箱即用：不需要先装任何东西
 
@@ -30,14 +30,13 @@
   node scripts/fetch-runtime.mjs --plat win32-x64   # 再补一个 Windows
   ```
 
-- **Windows 整包**：`node scripts/package.mjs` 会打出 `dist/yyj-win-x64.zip`（含 Node 运行时、代码、字体、
-  一套现成证书和中文说明）。拷到 Windows 解压 → 双击 **`run.bat`** → 信任一次根证书 → 在微信里点一首曲子 → 全自动出图、出长图、出透视板。
+- **Windows CLI 包**：`node scripts/package.mjs` 会打出 `dist/<时间戳>-v<版本>/yyj-v<版本>-windows-x64-cli.zip`（含运行时、代码、字体和说明，不含证书或私钥）。解压后双击 **`run.bat`**。
 - **内嵌中英日无衬线字体**。使用 Noto Sans CJK 可变字体，授权为 SIL OFL 1.1。HTML 和两张 SVG 会嵌入核心字形及当前内容用到的扩展字形。含假名的曲名会使用日文字形。本地查看和出图可离线运行。 [Noto Sans CJK](https://github.com/notofonts/noto-cjk/tree/main/Sans)
 - **证书不需要 openssl**：`lib/x509.mjs` 是纯 Node 写的 X.509 v3 生成器（RSA-2048 + SHA-256、CA/叶子、SAN、
   basicConstraints、keyUsage、EKU、SKI/AKI 都齐），Windows 上直接可用；`certs/` 里没有证书时 `fetch.mjs` 会自己生成。
 
 - **不需要装浏览器出图**：有 Chrome / Edge / Brave / Arc 就用无头模式截图；没有的话 macOS 退回系统自带的 Quick Look 渲染，Windows 一定自带 Edge。
-- **不需要装 openssl / python / npm**：抓取用 Node 自带的 `https`/`tls`，证书已经在 `certs/` 里。
+- **使用时不需要 openssl / Python / npm**：运行时使用 Node 自带的 `https`/`tls`，证书在首次使用时本机生成。
 - **不需要联网看数据**：透视板是单个自包含 HTML（数据内嵌、样式内联、零外部请求），断网、拷到别的机器上都一样看。
 
 ## 一分钟版
@@ -215,7 +214,7 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
     lib/browser.mjs         找本机 Chromium 系浏览器
     scripts/fetch-runtime.mjs  下载/更新内嵌 Node 运行时
     scripts/gen-certs.mjs   生成证书的 CLI
-    scripts/package.mjs     打 Windows/macOS 整包（含运行时与证书）
+    scripts/package.mjs     打带版本号的命令行整包（含运行时，不含证书）
     runtime/<平台>/node     内嵌运行时（离线可用）
     certs/                  MITM 用的自签证书
     data/records.json       游玩记录快照

@@ -28,7 +28,7 @@ import (
 var webFS embed.FS
 
 var (
-	buildVersion = "1.0.0"
+	buildVersion = "dev"
 	buildStamp   = ""
 )
 
