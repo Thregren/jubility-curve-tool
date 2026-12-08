@@ -1,0 +1,74 @@
+name: release-assets
+
+# 在 GitHub 的机器上构建 Windows 成品并挂到 release 上。
+# 为什么要有这个：本机上行到 uploads.github.com 会卡死（HTTP 408 upload body timed out），
+# 5 MB 以上传不上去；由 runner 侧上传就绕开了本地网络。
+#
+# 用法：
+#   gh workflow run release-assets.yml -f tag=v1.2.0
+# macOS 包必须在 macOS 上构建（build.mjs 会拒绝），这里只出 Windows。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要挂到哪个 tag 的 release（如 v1.2.0）'
+        required: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出发布版本的源码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26'
+          cache-dependency-path: desktop/go.sum
+
+      - name: 确认版本
+        id: ver
+        run: |
+          echo "version=$(cat VERSION)" >> "$GITHUB_OUTPUT"
+          echo "tag=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_OUTPUT"
+
+      - name: 下载 Windows 内嵌运行时
+        run: node scripts/fetch-runtime.mjs --plat win32-x64
+
+      - name: 构建桌面版（单文件 exe + zip）
+        run: node desktop/build.mjs --plat win32-x64 --out dist
+
+      - name: 构建命令行版 zip
+        run: node scripts/package.mjs --plat win32-x64
+
+      - name: 列出产物
+        run: find dist -type f \( -name '*.exe' -o -name '*.zip' \) -exec ls -la {} +
+
+      - name: 生成校验和
+        run: |
+          mkdir -p /tmp/assets
+          find dist -type f \( -name '*.exe' -o -name '*.zip' \) -exec cp {} /tmp/assets/ \;
+          cd /tmp/assets && shasum -a 256 * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: 挂到 release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" /tmp/assets/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"'
