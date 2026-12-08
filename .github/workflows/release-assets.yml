@@ -4,6 +4,9 @@ name: release-assets
 # 为什么要有这个：本机上行到 uploads.github.com 会卡死（HTTP 408 upload body timed out），
 # 5 MB 以上传不上去；由 runner 侧构建+上传就绕开了本地网络。
 #
+# 三个构建 job 只产出 artifact，最后 publish 一次性上传（避免多 job 同时 clobber 同一个
+# SHA256SUMS.txt 导致 HTTP 404）。
+#
 # 用法：
 #   gh workflow run release-assets.yml -f tag=v1.2.0     （手动）
 #   或者推一个 v* tag 自动跑。
@@ -29,8 +32,7 @@ jobs:
   windows:
     runs-on: ubuntu-latest
     steps:
-      - name: 检出发布版本的源码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
@@ -53,36 +55,24 @@ jobs:
       - name: 构建命令行版 zip
         run: node scripts/package.mjs --plat win32-x64
 
-      - name: 收集产物
-        run: |
-          mkdir -p /tmp/assets
-          find dist -type f \( -name '*.exe' -o -name '*.zip' \) -exec cp {} /tmp/assets/ \;
-          ls -la /tmp/assets
-
-      - name: 生成校验和并挂到 release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: |
-          cd /tmp/assets
-          if command -v sha256sum >/dev/null; then sha256sum * > SHA256SUMS.txt; else shasum -a 256 * > SHA256SUMS.txt; fi
-          cat SHA256SUMS.txt
-          R="$GITHUB_REPOSITORY"
-          gh release view "$TAG" -R "$R" >/dev/null 2>&1 || gh release create "$TAG" -R "$R" --title "$TAG" --generate-notes
-          gh release upload "$TAG" -R "$R" * --clobber
-          gh release view "$TAG" -R "$R" --json assets --jq '.assets[] | "\(.name) \(.size)"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets-windows
+          path: |
+            dist/**/*.exe
+            dist/**/*.zip
+          if-no-files-found: error
 
   macos:
     # macOS 包只能在 macOS 上构建（build.mjs 会拒绝其它宿主）；
-    # 用 arm64 runner 同时出 arm64 和 Intel 两个包（Go 可以交叉编译，Node 运行时按平台下载）。
+    # arm64 runner 同时出 Apple 芯片和 Intel 两个包（Go 交叉编译，Node 运行时按平台下载）。
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         plat: [darwin-arm64, darwin-x64]
     steps:
-      - name: 检出发布版本的源码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
           fetch-depth: 0
@@ -102,17 +92,36 @@ jobs:
       - name: 构建（${{ matrix.plat }}）
         run: node desktop/build.mjs --plat "${{ matrix.plat }}" --out dist
 
-      - name: 生成校验和并挂到 release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets-${{ matrix.plat }}
+          path: |
+            dist/**/*.zip
+            dist/**/使用说明.txt
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/assets
+          merge-multiple: true
+
+      - name: 生成校验和
         run: |
-          mkdir -p /tmp/assets
-          find dist -type f \( -name '*.zip' -o -name '*.exe' \) -exec cp {} /tmp/assets/ \;
           cd /tmp/assets
-          shasum -a 256 * > SHA256SUMS.txt
+          ls -la
+          if command -v sha256sum >/dev/null; then sha256sum *.exe *.zip > SHA256SUMS.txt; else shasum -a 256 *.exe *.zip > SHA256SUMS.txt; fi
           cat SHA256SUMS.txt
+
+      - name: 挂到 release（单写入者，不并发）
+        run: |
           R="$GITHUB_REPOSITORY"
           gh release view "$TAG" -R "$R" >/dev/null 2>&1 || gh release create "$TAG" -R "$R" --title "$TAG" --generate-notes
-          gh release upload "$TAG" -R "$R" * --clobber
+          gh release upload "$TAG" -R "$R" /tmp/assets/* --clobber
           gh release view "$TAG" -R "$R" --json assets --jq '.assets[] | "\(.name) \(.size)"'
