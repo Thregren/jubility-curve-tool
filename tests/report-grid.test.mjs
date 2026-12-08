@@ -9,7 +9,7 @@ const clientPath = fileURLToPath(new URL('../lib/report-client.js', import.meta.
 const source = readFileSync(clientPath, 'utf8').replace(/\}\)\(\);\s*$/, `
   globalThis.__grid = {
     bandOf, gradeColor, gridSelectCharts, mergeGridCatalog, buildGridGroups, gridSummary,
-    gridCellHtml, gridSummaryHtml, GRID_GRADE_COLORS, GRID_NEUTRAL,
+    gridAll, gridCellHtml, gridSummaryHtml, gridExportSvg, GRID_GRADE_COLORS, GRID_NEUTRAL,
   };
 })();`);
 const script = new Script(source, { filename: clientPath });
@@ -180,6 +180,71 @@ test('gridCellHtml: 大字 / 角标 / 成绩色 / 封面降级', () => {
   assert.match(halfZero, /<b>—<\/b>/);
 });
 
+test('定数一览独立取普通和 Hard 最佳成绩，网页与导出均按普通、HD 的顺序显示', () => {
+  const play = (sid, rate, score, mode) => [
+    0, sid, 3, 10.4, rate, score, 0, rate, 0, 0, null, mode === 'hard' ? 1 : 0,
+    0, null, mode === 'easy' ? 1 : 0,
+  ];
+  const api = load({
+    charts: ['both', 'hard-only', 'normal-only', 'extra-1', 'extra-2', 'extra-3', 'extra-4', 'extra-5']
+      .map((sid) => chart({ sid })),
+    songs: { both: { t: '有两条成绩', c: 'data:image/jpeg;base64,THUMB' } },
+    gridExportCovers: { both: 'data:image/jpeg;base64,EXPORT' },
+    gradeIcons: { S: 'data:image/png;base64,GRADE' },
+    recs: [
+      play('both', 91, 940000), play('both', 92, 930000),
+      play('both', 95, 960000, 'hard'), play('both', 94, 970000, 'hard'),
+      play('both', 100, 1000000, 'easy'),
+      play('hard-only', 93, 950000, 'hard'), play('hard-only', 0, 0),
+      play('normal-only', 93, 975000), play('normal-only', 0, 0, 'hard'),
+    ],
+  });
+  const charts = api.gridAll();
+  const [both, hardOnly, normalOnly] = charts;
+  const scoreHtml = api.gridCellHtml(both, 'score');
+  assert.match(scoreHtml, /data:image\/jpeg;base64,THUMB/);
+  assert.match(scoreHtml, /<b>940000<\/b><i[^>]*><\/i><\/span><span class="grid-score grid-score--hard"[^>]*><span class="grid-hd"[^>]*>HD<\/span><b>970000<\/b>/);
+  assert.match(scoreHtml, /data-chart="both_3"/);
+  assert.match(api.gridCellHtml(both, 'rate'), /<b>92\.00%<\/b>.*>HD<\/span><b>95\.00%<\/b>/);
+  const hardOnlyHtml = api.gridCellHtml(hardOnly, 'score');
+  assert.match(hardOnlyHtml, /<b>—<\/b>.*>HD<\/span><b>950000<\/b>/);
+  assert.doesNotMatch(hardOnlyHtml, /grid-cell--none/);
+  assert.doesNotMatch(api.gridCellHtml(normalOnly, 'score'), /grid-hd/);
+  assert.equal(api.gridSummary(charts).valid, 3);
+  assert.equal(api.gridSummary(charts).max, 95);
+  assert.deepEqual(ids(api.buildGridGroups(charts, 'score')[0].charts).slice(0, 3), ['normal-only', 'both', 'hard-only']);
+
+  const { svg: pngSource, width } = api.gridExportSvg('score');
+  assert.equal(width, 1480);
+  assert.match(pngSource, /data:image\/jpeg;base64,EXPORT/);
+  assert.doesNotMatch(pngSource, /data:image\/jpeg;base64,THUMB/);
+  for (const x of [18, 226, 434, 642, 850, 1058, 1266]) {
+    assert.match(pngSource, new RegExp('<clipPath id="gc\\d+"><rect x="' + x + '" y="196" width="196"'));
+  }
+  assert.match(pngSource, /<clipPath id="gc8"><rect x="18" y="520" width="196"/);
+  assert.match(pngSource, /<image x="28"[^>]*width="38" height="38" href="data:image\/png;base64,GRADE"/);
+  assert.match(pngSource, /<rect x="28"[^>]*width="38" height="38" fill="#000".*fill="#ff5b5b"[^>]*>HD<\/text>/);
+  const pairedScores = [...pngSource.matchAll(/<text x="204"[^>]*font-size="36"[^>]*text-anchor="end"[^>]*>(\d+)<\/text>/g)];
+  assert.deepEqual(pairedScores.map((m) => m[1]), ['940000', '970000']);
+  assert.match(api.gridExportSvg('rate').svg, />92\.00%<\/text>.*>HD<\/text>.*>95\.00%<\/text>/);
+});
+
+test('定数总表在第一组谱面之前绘制玩家信息卡', () => {
+  const api = load({
+    charts: [chart({ sid: 's', br: 95, bS: 950000, gr: 'SS' })],
+    recs: [[0, 's', 3, 10.4, 95, 950000, 7, 99]],
+    gridPlayer: {
+      name: 'A & B', initials: 'A', period: '2026-12-01 — 2026-12-03', summary: '累计游玩10次',
+      stats: [{ label: '平均判定延迟', value: '-7.8', unit: 'ms' }], total: '99.0',
+      pools: [{ k: 'COMMON', v: '99.0', n: '1 / 30 张' }, { k: 'PICK UP', v: '0.0', n: '0 / 30 张' }],
+    },
+  });
+  const { svg } = api.gridExportSvg('score');
+  assert.match(svg, />A &amp; B<\/text>.*>累计游玩10次<\/text>.*>-7.8 ms<\/text>.*>平均判定延迟<\/text>/);
+  assert.match(svg, />best60 合计<\/text>.*>COMMON<\/text>.*>PICK UP<\/text>.*>10 级定数总表<\/text>/);
+  assert.match(svg, /<clipPath id="gc1"><rect x="18" y="470" width="196"/);
+});
+
 test('mergeGridCatalog: 全曲库补入未游玩谱面，重复键不覆盖 records', () => {
   const api = load();
   const played = [chart({ sid: 'a', lv: 10.4, br: 95, bR: 95 })];
@@ -215,7 +280,7 @@ test('未游玩谱面：无成绩、不可下钻、有评级图标时优先用�
   assert.match(cell, /grid-cell--unplayed/);
   assert.doesNotMatch(cell, /data-chart=/);
   assert.match(cell, /<b>—<\/b>/);
-  assert.match(cell, /尚未游玩/);
+  assert.match(cell, /暂无统计成绩/);
   assert.match(cell, /class="grid-blank"/);
   assert.match(cell, />还</);
 
@@ -224,7 +289,7 @@ test('未游玩谱面：无成绩、不可下钻、有评级图标时优先用�
   assert.equal(stats.valid, 1);
   assert.equal(stats.unscored, 1);
   assert.equal(stats.unplayed, 1);
-  assert.match(api.gridSummaryHtml(stats, '10 级谱面'), /未游玩 1/);
+  assert.match(api.gridSummaryHtml(stats, '10 级谱面'), /曲库补入 1/);
 });
 
 test('空数据 / 缺字段不炸', () => {

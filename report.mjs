@@ -22,11 +22,13 @@ import { loadPlayerProfile, overviewRows } from './lib/player-profile.mjs';
 import { radarRows, radarSvg } from './lib/radar-player.mjs';
 import { DEFAULT_THEME, THEMES, reportThemeCss } from './lib/report-themes.mjs';
 import { COVER_FILL_JS, buildPayload, coverStats, loadCovers, songCell } from './lib/report-payload.mjs';
-import { hasExport, scanExports } from './lib/report-exports.mjs';
+import { loadGridExportCovers } from './lib/covers.mjs';
+import { buildImageExports } from './lib/report-exports.mjs';
 import { loadMapIcons, readUnlockMap, unlockCardHtml } from './lib/unlock-map.mjs';
+import { emit } from './lib/progress.mjs';
 import {
   DIFF_NAME, GRADE_TABLE, TOP_N,
-  loadMeta, normalize, buildModel, buildPivot, pivotToCsv, toCsv,
+  loadMeta, buildSnapshotModel, buildPivot, pivotToCsv, toCsv,
   sensitivity, lvBand,
 } from './lib/model.mjs';
 
@@ -62,8 +64,7 @@ function parseArgs(argv) {
   return o;
 }
 
-// 全曲库（fetch.mjs --library）只补「还没打过的 10 级谱面」：
-// 打过的一律以 records 的 chartTable 为准，避免把 0 分/未游玩混成同一口径。
+// 全曲库（fetch.mjs --library）补入没有纳入统计的 10 级谱面。
 // 没有 auto 文件就保持旧行为，不动 payload 结构。
 function attachCatalog(payload, thumbs) {
   const out = { available: false, at: '', songs: 0, charts: 0 };
@@ -126,18 +127,29 @@ function barSvg(items, o = {}) {
   return out.join('');
 }
 
-// 横向条形（结构分解）
-function breakdownHtml(list, { color = 'var(--primary)' } = {}) {
-  const max = Math.max(...list.map((x) => x.sum), 1);
-  return list.map((x) => `<div class="kv">
-    <span class="lab" title="${esc(x.label)}">${esc(x.label)}</span>
-    <span class="track"><i class="fill" style="width:${((x.sum / max) * 100).toFixed(1)}%;background:${color}"></i></span>
-    <span class="val">${f1(x.sum)}<span class="muted"> · ${x.n} 张 (${f1(x.share)}%)</span></span>
-  </div>`).join('');
+function breakdownGroupHtml(label, entries) {
+  if (!entries.length) return '';
+  const items = entries.map((entry) => `<li><strong>${esc(entry.label)}</strong>
+    <span>${intc(entry.n)} 张 · ${f1(entry.sum)} · <b title="占 best60 合计的比例">${f1(entry.share)}%</b></span></li>`).join('');
+  return `<section class="breakdown-group"><h4>${label}</h4><ul class="breakdown-values">${items}</ul></section>`;
+}
+
+function recordPaginationHtml(position) {
+  const bottom = position === 'bottom';
+  const pages = [['first', '首页'], ['prev', '上一页'], ['next', '下一页'], ['last', '末页']];
+  return `<form class="record-pagination" data-record-pagination="${position}" aria-label="游玩记录${bottom ? '底部' : '顶部'}分页" aria-controls="rec-out">
+    <div class="record-page-buttons">${pages.map(([action, label]) => `<button type="button" class="btn" data-page-action="${action}">${label}</button>`).join(' ')}</div>
+    <div class="record-page-buttons">
+      <label class="f">页码 <input type="number" name="page" min="1" step="1" inputmode="numeric" required></label>
+      <button type="submit" class="btn">跳页</button>
+    </div>
+    <span class="note" data-page-summary${bottom ? '' : ' role="status"'}></span>
+  </form>`;
 }
 
 function insights(m) {
   const daily = m.dayModel.daily;
+  if (!daily.length) return '<li>暂无 D 及以上成绩。</li>';
   const out = [];
   const growth = daily.reduce((best, day) => day.delta > best.delta ? day : best);
   if (growth.delta > 0) {
@@ -230,12 +242,16 @@ function best60Table(list, title, note, cell) {
 }
 
 // ---------- 玩家概览（player_info 的 stat tiles） ----------
-function playerTilesHtml(profile) {
-  if (!profile) return '';
-  const rows = overviewRows(profile);
-  if (!rows.length) return '';
-  return `<div class="player-tiles">${rows.map((r) => `<div class="tile">
-      <span class="tv">${esc(r.value)}</span><span class="tk">${esc(r.label)}</span>${r.note && r.key !== 'rating' ? `<span class="tn">${esc(r.note)}</span>` : ''}
+function playerTiles(profile, activity) {
+  const account = new Map(overviewRows(profile).map((row) => [row.key, row]));
+  return ['rankJubility', 'songs', 'lv', 'badges', 'achieves', 'rankRole']
+    .map((key) => account.get(key)).filter(Boolean).concat(activity);
+}
+
+function playerTilesHtml(tiles) {
+  return `<div class="player-tiles">${tiles.map((r) => `<div class="tile" data-stat="${r.key}">
+      <span class="tv">${esc(r.value)}${r.unit ? `${r.unit === 'ms' ? ' ' : ''}<em>${esc(r.unit)}</em>` : ''}</span>
+      <span class="tk">${esc(r.label)}</span>${r.note ? `<span class="tn">${esc(r.note)}</span>` : ''}
     </div>`).join('')}</div>`;
 }
 
@@ -280,119 +296,38 @@ function radarCardHtml(profile) {
   </div>`;
 }
 
-// ---------- 评级次数（EXC → E 的 9 格 + 官方星级图标 + 占比条） ----------
-const GRADE_BAR_COLORS = ['#ffd166', '#ffd166', '#ffcf5c', '#f7b731', '#f2705a', '#f79a3e', '#7ec8e3', '#8ea6f4', '#b8c0cc'];
+// ---------- 评级次数（EXC → D 分布 + 单独列出的 E 局数） ----------
+const GRADE_BAR_COLORS = ['#ffd166', '#ffd166', '#ffcf5c', '#f7b731', '#f2705a', '#f79a3e', '#7ec8e3', '#8ea6f4'];
 
-function gradeCardHtml(profile, icons) {
-  if (!profile) return '';
+function gradeCardHtml(profile, icons, ePlays) {
   const rows = gradeRows(profile);
-  const total = rows.length ? rows[0].total : 0;
-  if (!total) return '';   // 没有 gradeStat 就不留空壳
-  const tiles = rows.map((r) => {
+  const total = rows[0].total;
+  const tile = (r, label) => {
     const icon = icons && icons.byGrade ? icons.byGrade.get(r.grade) : null;
     const pic = icon
       ? `<img src="${icon.uri}" width="34" height="34" alt="">`
       : `<span class="grade-fallback">${esc(r.name)}</span>`;
-    return `<div class="grade-tile">${pic}<div><b>${r.count}</b><span>${esc(r.name)} · ${r.share}%</span></div></div>`;
-  }).join('');
+    return `<div class="grade-tile">${pic}<div><b>${intc(r.count)}</b><span>${esc(label)}</span></div></div>`;
+  };
+  const tiles = total ? rows.map((r) => tile(r, `${r.name} · ${r.share}%`)).join('') : '';
   const bar = rows.map((r, i) => `<i style="width:${r.share}%;background:${GRADE_BAR_COLORS[i]}"></i>`).join('');
   // 中位数：从 EXC 往 E 累加，第一个跨过 50% 的档
   let cum = 0;
   let median = '—';
   for (const r of rows) { cum += r.count; if (cum >= total / 2) { median = r.name; break; } }
-  const top = rows.find((r) => r.count > 0) || rows[0];
+  const top = rows.find((r) => r.count > 0);
   return `<section class="card" id="grade-card">
     <h3 class="card-title">评级次数</h3>
-    <div class="grade-grid">${tiles}</div>
+    ${total ? `<div class="grade-grid">${tiles}</div>
     <div class="grade-bar" role="img" aria-label="评级分布">${bar}</div>
-    <p class="hint">共 ${total} 张谱面有成绩 · 最高评级 ${esc(top.name)} ×${top.count} · 中位数 ${esc(median)}</p>
+    <p class="hint">D 及以上 ${intc(total)} 张谱面 · 最高评级 ${esc(top.name)} ×${intc(top.count)} · 中位数 ${esc(median)}</p>` : ''}
+    ${tile({ grade: 1, name: 'E', count: ePlays }, 'E · 局数单独统计')}
   </section>`;
 }
 
-// 导出菜单的客户端同步：构建期只知道「out/ 里现在有哪些主题图」（见 lib/report-exports.mjs），
-// 用户选的主题存在 localStorage，所以链接的 href 在页面加载 / 切主题时由这段脚本决定。
-// 图生成出来之前浏览过的页面，下次打开也能自己跟上（不重建 HTML）。
-const downloadSyncJs = `
-(function () {
-  'use strict';
-  var KEY = 'yyj.reportTheme';
-  var TOOL = { chart: 'chart.mjs', poster: 'poster.mjs' };
-  var root = document.documentElement;
-  var links = [].slice.call(document.querySelectorAll('[data-export]'));
-  if (!links.length) return;
-  var hints = {};
-  [].slice.call(document.querySelectorAll('[data-export-hint]')).forEach(function (el) {
-    hints[el.getAttribute('data-export-hint')] = el;
-  });
-
-  // 主题控制脚本（lib/report-theme-control.js）已经把 localStorage 解析过一遍写进 data-theme，
-  // 它同时兜住了「storage 被禁用」的情况，所以这里优先读它，读不到再退回 localStorage。
-  function currentTheme() {
-    var saved = null;
-    try { saved = localStorage.getItem(KEY); } catch (e) { saved = null; }
-    return root.getAttribute('data-theme') || saved || 'jubeat';
-  }
-
-  function setHint(kind, id, show) {
-    var el = hints[kind];
-    if (!el) return;
-    el.textContent = show
-      ? '当前主题的图还没生成：node ' + TOOL[kind] + ' --theme ' + id + '（或 --all-themes）'
-      : '';
-    el.style.display = show ? 'block' : 'none';
-  }
-
-  // 构建期扫描只是快照：图可能是在报告生成之后才补上的，也可能被删掉。
-  // 用 <img> 探一下真实存在与否（file:// 下也能用），不在就回落 + 提示。
-  function exists(url) {
-    return new Promise(function (resolve) {
-      var img = new Image();
-      img.onload = function () { resolve(true); };
-      img.onerror = function () { resolve(false); };
-      img.src = url;
-    });
-  }
-
-  function apply(a, map, id) {
-    var kind = a.getAttribute('data-export');
-    var direct = map[id];
-    var fallback = map._default;
-    if (!direct && !fallback) return;
-    if (!direct) {
-      a.setAttribute('href', fallback);
-      a.setAttribute('data-theme-missing', '1');
-      setHint(kind, id, true);
-      return;
-    }
-    a.setAttribute('href', direct);
-    a.removeAttribute('data-theme-missing');
-    setHint(kind, id, false);
-    exists(direct).then(function (ok) {
-      if (ok || currentTheme() !== id) return;    // 主题又切走了，让后一次同步说了算
-      a.setAttribute('href', fallback || direct);
-      a.setAttribute('data-theme-missing', '1');
-      setHint(kind, id, true);
-    });
-  }
-
-  function sync() {
-    var id = currentTheme();
-    links.forEach(function (a) {
-      var map = EXPORTS[a.getAttribute('data-export')];
-      if (map) apply(a, map, id);
-    });
-  }
-
-  if (window.MutationObserver) {
-    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
-  else sync();
-})();`;
-
-function renderHtml(m, meta, opts) {
+async function renderHtml(m, meta, opts) {
   const d = m.dayModel.daily;
-  const last = d.at(-1);
+  const last = d.at(-1) || { commonTotal: 0, pickTotal: 0, members: 0, total: 0 };
   const first = d[0];
   const player = m.player || { name: '音游街玩家', initials: '街', avatar: '' };
   const profile = opts.profile || null;   // player_info 概览（没有就整块不渲染）
@@ -408,15 +343,22 @@ function renderHtml(m, meta, opts) {
   const replay = m.replay;
   const hours = Array.from({ length: 24 }, (_, h) => ({ k: h + '时', v: m.rows.filter((r) => r.hour === h).length }));
   const dows = ['日', '一', '二', '三', '四', '五', '六'].map((n, i) => ({ k: '周' + n, v: m.rows.filter((r) => r.dow === i).length }));
-  const grades = GRADE_TABLE.map((g) => ({ k: g.code, v: m.rows.filter((r) => r.sc >= g.min && r.sc <= g.max).length }));
-  const kpi = [
+  const grades = GRADE_TABLE.filter((g) => g.code !== 'E')
+    .map((g) => ({ k: g.code, v: m.rows.filter((r) => r.sc >= g.min && r.sc <= g.max).length }));
+  const pools = [
     { cls: 'deep', k: 'COMMON', v: f1(last.commonTotal), n: m.best60Common.length + ' / ' + TOP_N + ' 张' + (m.best60Common.length === TOP_N ? ' · 门槛 ' + f1(last.cutoffCommon) : '') },
     { cls: 'green', k: 'PICK UP', v: f1(last.pickTotal), n: m.best60Pick.length + ' / ' + TOP_N + ' 张' + (m.best60Pick.length === TOP_N ? ' · 门槛 ' + f1(last.cutoffPick) : '') },
-    m.delay.n
-      ? { cls: 'deep', k: '平均判定延迟', v: (m.delay.avg >= 0 ? '+' : '') + f1(m.delay.avg), unit: 'ms', n: m.delay.n + ' 局有值 · 负值为偏早' }
-      : { cls: 'green', k: '榜内平均达成率', v: last.members ? f2(last.avgRate) : '—', unit: last.members ? '%' : '', n: last.members + ' 张榜内谱面' },
-  ].filter(Boolean).map((c) => `<div class="kpi ${c.cls}"><div class="k">${esc(c.k)}</div>
-      <div class="v">${c.v}${c.unit ? '<em>' + c.unit + '</em>' : ''}</div><div class="n">${c.n}</div></div>`).join('');
+  ];
+  const poolCards = pools.map((c) => `<div class="kpi ${c.cls}"><div class="k">${c.k}</div>
+      <div class="v">${c.v}</div><div class="n">${c.n}</div></div>`).join('');
+  const activityTile = m.delay.n
+    ? { key: 'activity', label: '平均判定延迟', value: (m.delay.avg >= 0 ? '+' : '') + f1(m.delay.avg), unit: 'ms' }
+    : { key: 'activity', label: '榜内平均达成率', value: last.members ? f2(last.avgRate) : '—', unit: last.members ? '%' : '', note: `${last.members} 张榜内谱面` };
+  const tiles = playerTiles(profile, activityTile);
+  const playPeriod = first ? `${first.date} — ${last.date}` : '暂无 D 及以上成绩';
+  const playSummary = `累计游玩${intc(m.rows.length)}次 · ${m.chartTable.length} 张谱面 · ${new Set(m.rows.map((r) => r.sid)).size} 首曲目 · ${d.length} 个游玩日`;
+  const playerRadar = profile?.radar ? radarSvg(profile.radar, { size: 230 }) : '';
+  const serverRating = Number.isFinite(profile?.rating) ? f1(profile.rating) : '';
 
   const recentRows = [...m.dayModel.best.values()].sort((a, b) => b.t - a.t).slice(0, 8).map((r) => {
     return `<tr><td><a href="#detail" data-day="${r.date}">${r.date}</a></td><td class="name">${cell(r.sid, `<a href="#detail" data-chart="${esc(r.chart)}">${songText(r.title)}</a>`)}</td>
@@ -479,6 +421,15 @@ function renderHtml(m, meta, opts) {
   const compare = fs.readFileSync(path.join(HERE, 'lib', 'report-compare.js'), 'utf8');
   const payload = buildPayload(m, m.rows, meta, { covers });
   const catalog = attachCatalog(payload, covers);
+  payload.imageExports = buildImageExports(m, { profile, unlockMap: opts.unlockMap, mapIcons: opts.mapIcons });
+  const gridCharts = payload.charts.filter((c) => c.lv >= 10).concat(payload.catalog || []);
+  const gridExportReady = gridCharts.length > 0;
+  if (gridExportReady && !opts.noCovers) payload.gridExportCovers = await loadGridExportCovers(gridCharts);
+  payload.gridPlayer = {
+    name: player.name, avatar: player.avatar, initials: player.initials,
+    period: playPeriod, summary: playSummary, stats: tiles, radar: playerRadar,
+    total: f1(last.total), serverRating, pools,
+  };
   // 定数一览每格前面的评级图标：复用玩家概览那 9 张（base64，几十 KB，只存一份）
   if (gradeIcons && gradeIcons.byGrade && gradeIcons.byGrade.size) {
     payload.gradeIcons = {};
@@ -487,8 +438,8 @@ function renderHtml(m, meta, opts) {
     });
   }
   console.log(catalog.available
-    ? '全曲库：' + catalog.songs + ' 首 · 补入未游玩 10 级谱面 ' + catalog.charts + ' 张'
-    : '全曲库：未抓取（跑 fetch.mjs --library 可补全未游玩的 10 级谱面）');
+    ? '全曲库：' + catalog.songs + ' 首 · 补入无统计成绩的 10 级谱面 ' + catalog.charts + ' 张'
+    : '全曲库：未抓取（跑 fetch.mjs --library 可补齐 10 级谱面）');
   const coverStat = coverStats(payload);
   const data = JSON.stringify(payload).replace(/</g, '\\u003c');
   // 分类来源（需求 1 的可视化）：tag=小程序抓包写入，guess/default=本地推断
@@ -503,42 +454,15 @@ function renderHtml(m, meta, opts) {
   const dipNote = dip && dip.delta < -50
     ? `<p class="note">${dip.date} 的 ${f1(dip.delta)} 是真实回落：2026-06-30 起 PICK UP 换代（解禁 II 入池、解禁 I 转 COMMON），服务器当天重算过 jubility，不是数据出错。</p>`
     : '';
-  // 雷达配色：浅色默认值写在 report.css 的 :root；深色覆盖按 THEMES 的 dark 标记生成，不写死主题 id
-  const darkThemeSel = THEMES.filter((t) => t.dark).map((t) => `:root[data-theme="${t.id}"]`).join(',');
-  const radarDarkCss = darkThemeSel ? `:is(${darkThemeSel}){--radar-grid:#39404f;--radar-ink:#eef1f7;--radar-ink3:#96a0b3}` : '';
-  // 玩家资料两张卡并排：综合能力图谱 + 评级次数（≤900px 堆成一栏）
-  const playerCards = [radarCardHtml(profile), gradeCardHtml(profile, gradeIcons)].filter(Boolean);
-  const playerGrid = playerCards.length
-    ? `<div class="player-grid${playerCards.length === 1 ? ' single' : ''}">${playerCards.join('')}</div>`
-    : '';
-
-  // 导出菜单：href 一开始指向不带主题后缀的那张，页面加载 / 切主题时由 EXPORTS 换成主题图
-  // （EXPORTS 是构建期扫 out/ 得到的，见 lib/report-exports.mjs）。
-  const exportMap = opts.exportMap || { chart: {}, poster: {} };
-  const chartReady = hasExport(exportMap.chart, OUT_DIR);
-  const posterReady = hasExport(exportMap.poster, OUT_DIR);
-  const hintStyle = 'display:none;max-width:240px;white-space:normal;line-height:1.5';
-  const exportLinks = {
-    heading: chartReady || posterReady ? '<div class="download-heading">图表</div>' : '',
-    chart: chartReady
-      ? `<a href="${esc(exportMap.chart._default)}" target="_blank" rel="noreferrer" data-export="chart">横版看板</a>`
-        + `\n          <span class="download-heading" data-export-hint="chart" style="${hintStyle}"></span>`
-      : '',
-    poster: posterReady
-      ? `<a href="${esc(exportMap.poster._default)}" target="_blank" rel="noreferrer" data-export="poster">手机长图</a>`
-        + `\n          <span class="download-heading" data-export-hint="poster" style="${hintStyle}"></span>`
-      : '',
-    script: chartReady || posterReady
-      ? `<script>var EXPORTS = ${JSON.stringify(exportMap).replace(/</g, '\\u003c')};\n${downloadSyncJs}</script>`
-      : '',
-  };
+  const playerCards = [radarCardHtml(profile), gradeCardHtml(profile, gradeIcons, m.ePlays)].filter(Boolean);
+  const playerGrid = `<div class="player-grid">${playerCards.join('')}</div>`;
 
   const html = `<!doctype html>
 <html lang="zh-CN" data-theme="${DEFAULT_THEME}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jubeat · ${esc(player.name)}</title>
-<style>${reportThemeCss()}\n${css}\n${radarDarkCss}</style>
+<style>${reportThemeCss()}\n${css}</style>
 <style id="embedded-fonts"></style>
 <script data-themes="${esc(JSON.stringify(themeLabels))}">${themeControl}</script>
 </head><body>
@@ -551,43 +475,47 @@ function renderHtml(m, meta, opts) {
       <details class="download-menu" id="report-downloads">
         <summary class="btn">导出</summary>
         <div class="download-list">
-          ${exportLinks.heading}
-          ${exportLinks.chart}
-          ${exportLinks.poster}
+          <div class="download-heading">图片</div>
+          <button type="button" data-export="chart">横版看板 JPG</button>
+          <button type="button" data-export="poster">手机长图 JPG</button>
+          ${gridExportReady ? '<button type="button" data-export="grid">10 级定数总表 JPG</button>' : ''}
+          <p class="download-heading" id="image-export-note" role="status"></p>
           <div class="download-heading">数据文件</div>
           <a href="pivot/plays.csv" download>游玩明细 CSV</a>
           <a href="pivot/charts.csv" download>谱面库 CSV</a>
           <a href="pivot/best60.csv" download>best60 CSV</a>
         </div>
       </details>
-      ${exportLinks.script}
       <button type="button" class="btn theme-trigger" id="theme-open" aria-haspopup="dialog" aria-controls="theme-picker">
         <span class="theme-dot" aria-hidden="true"></span><span>主题 <b id="theme-current">${themeLabels[DEFAULT_THEME]}</b></span>
       </button>
     </div>
   </div>
 
-  <header class="masthead">
+  <header class="masthead${playerRadar ? ' masthead--with-radar' : ''}">
     <div class="masthead-profile">
-      <div class="masthead-profile-main">
+      <div class="masthead-identity">
         <div class="player-strip">
           ${player.avatar
             ? `<img class="player-avatar" src="${player.avatar}" alt="${esc(player.name)} 的头像">`
             : `<span class="player-avatar" aria-hidden="true">${esc(player.initials || '街')}</span>`}
           <div class="player-meta"><small>玩家</small><strong>${esc(player.name)}</strong></div>
         </div>
-        <div class="period">${first.date} — ${last.date}</div>
-        <div class="sub">${intc(m.rows.length)} 局 · ${m.chartTable.length} 张谱面 · ${new Set(m.rows.map((r) => r.sid)).size} 首曲目 · ${d.length} 个游玩日</div>
+        <div class="masthead-period">
+          <div class="period">${playPeriod}</div>
+          <div class="sub">${playSummary}</div>
+        </div>
       </div>
-      ${profile && profile.radar ? `<div class="masthead-radar" aria-label="综合能力雷达图">${radarSvg(profile.radar, { size: 150 })}</div>` : ''}
+      ${playerTilesHtml(tiles)}
     </div>
+    ${playerRadar ? `<div class="masthead-radar">${playerRadar}</div>` : ''}
     <div class="masthead-side">
       <div class="hero-score">
         <span>best60 合计</span><strong>${f1(last.total)}</strong>
+        ${serverRating ? `<small>服务器 jubility ${serverRating}</small>` : ''}
       </div>
+      <div class="masthead-kpis">${poolCards}</div>
     </div>
-    <div class="masthead-kpis">${kpi}</div>
-    ${playerTilesHtml(profile)}
   </header>
 
   <nav class="tabs" aria-label="报告目录">
@@ -679,7 +607,7 @@ function renderHtml(m, meta, opts) {
 
     <div class="card">
       <h3 class="card-title">逐日汇总</h3>
-      <p class="hint">点击日期可查看当日记录。0 分计入总局数，不计入有效局；新谱面指当天首次取得有效成绩的谱面。${m.delay.n ? '延迟仅统计有数据的局，负值表示偏早。' : ''}</p>
+      <p class="hint">点击日期可查看当日记录。游玩局数按 D 及以上成绩汇总，E 局数在概览单列。新谱面指当天首次取得有效成绩的谱面。${m.delay.n ? '延迟仅统计有数据的局，负值表示偏早。' : ''}</p>
       <div class="scroll" style="max-height:460px"><table>
         <thead><tr><th scope="col">游玩日</th><th scope="col" class="n">总局数</th><th scope="col" class="n">有效局数</th>${m.modes.hasData ? '<th scope="col" class="n">HARD 局数</th><th scope="col" class="n">FC 局数</th><th scope="col" class="n">EXC 局数</th>' : ''}<th scope="col" class="n">新谱面</th><th scope="col" class="n">刷新个人最佳</th>
         <th scope="col" class="n">榜内最低单曲值</th><th scope="col" class="n">best60 合计</th><th scope="col" class="n">较上一游玩日</th><th scope="col" class="n">有效局平均达成率</th>${m.delay.n ? '<th scope="col" class="n">平均判定延迟（ms）</th>' : ''}</tr></thead>
@@ -701,7 +629,7 @@ function renderHtml(m, meta, opts) {
       <div class="card"><h3 class="card-title">重复游玩分布</h3><p class="hint">按游玩次数统计谱面张数</p>${barSvg(replay.distribution.slice(0, 10).map((x) => ({ k: x.times + '次', v: x.n })), { w: 320, h: 120 })}</div>
     </div>
 
-    <div class="card">
+    ${habits ? `<div class="card">
       <h3 class="card-title">上机习惯</h3>
       <p class="hint">相邻记录间隔超过 30 分钟，算作新的一次上机。日均局数按实际游玩日计算。</p>
       <div class="grid4">
@@ -715,7 +643,7 @@ function renderHtml(m, meta, opts) {
         <thead><tr><th scope="col">谱面</th><th scope="col" class="n">局数</th></tr></thead>
         <tbody>${replay.top.map((x) => `<tr><td class="name">${esc(x.name)}</td><td class="n">${x.times}</td></tr>`).join('')}</tbody>
       </table></div>
-    </div>
+    </div>` : ''}
 
     ${m.quality.n ? `<div class="card">
       <h3 class="card-title">判定质量</h3>
@@ -791,19 +719,15 @@ function renderHtml(m, meta, opts) {
       <p class="hint">COMMON 和 PICK UP 各取单曲值最高的 ${TOP_N} 张谱面。查看当前构成、入榜差距和提分估算。</p>
     </header>
 
-    <div class="card">
-      <h3 class="card-title">榜单构成</h3>
-      <p class="hint">当前 ${last.members} 张在榜谱面合计 ${f1(last.total)}；百分比表示各组占 best60 总值的比例。</p>
-      <div class="grid2">
-        <div>
-          <h4 class="card-subtitle">按难度</h4>${breakdownHtml(m.breakdowns.diff)}
-          <h4 class="card-subtitle">按定数段</h4>${breakdownHtml(m.breakdowns.lvBand)}
-        </div>
-        <div>
-          <h4 class="card-subtitle">按世代</h4>${breakdownHtml(m.breakdowns.gen)}
-          <h4 class="card-subtitle">按榜池</h4>${breakdownHtml(m.breakdowns.scope, { color: 'var(--warm)' })}
-        </div>
+    <div class="card" id="best60-breakdown">
+      <div class="breakdown-heading">
+        <h3 class="card-title">榜单构成</h3>
+        <span class="note">${last.members ? `${intc(last.members)} 张谱面 · 合计 ${f1(last.total)}` : '暂无在榜谱面'}</span>
       </div>
+      ${breakdownGroupHtml('难度', m.breakdowns.diff)}
+      ${breakdownGroupHtml('定数段', m.breakdowns.lvBand)}
+      ${breakdownGroupHtml('世代', m.breakdowns.gen)}
+      ${breakdownGroupHtml('榜池', m.breakdowns.scope)}
     </div>
 
     ${best60Table(m.dayModel.finalCommon, `COMMON 前 ${TOP_N}`, '提分收益指达成率提高 1 个百分点时的单曲值增量。', cell)}
@@ -931,7 +855,7 @@ function renderHtml(m, meta, opts) {
   <section class="panel" id="tab-detail" aria-labelledby="heading-detail">
     <header class="panel-heading">
       <h2 id="heading-detail">游玩明细</h2>
-      <p class="hint">默认平铺（每页 60 条单局记录）；切到「按歌曲分组」是三难度并排。点曲名查看整首歌的记录，点 ▸ 展开这一局的判定与连击。</p>
+      <p class="hint">点曲名查看整首歌的单局记录。单局列表中，点 ▸ 展开该局的判定与连击。</p>
     </header>
     <div class="card">
       <h3 class="card-title">单局记录</h3>
@@ -945,9 +869,7 @@ function renderHtml(m, meta, opts) {
       <div class="drill-summary" id="drill-summary" hidden></div>
       <div class="controls">
         <label class="f">关键词 <input type="search" id="rec-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
-        <button class="btn" id="rec-prev">上一页</button>
-        <button class="btn" id="rec-next">下一页</button>
-        <span id="rec-summary" class="note"></span>
+        ${recordPaginationHtml('top')}
       </div>
       <div class="chip-row" id="rec-diff-chips" role="group" aria-label="难度筛选">
         <button type="button" class="chip" data-diff="1" aria-pressed="false"><span class="diff-BASIC">BASIC</span></button>
@@ -955,13 +877,14 @@ function renderHtml(m, meta, opts) {
         <button type="button" class="chip" data-diff="3" aria-pressed="false"><span class="diff-EXTREME">EXTREME</span></button>
       </div>
       <div class="chip-row" id="rec-view" role="group" aria-label="视图">
-        <button type="button" class="chip" data-view="group" aria-pressed="true">按歌曲分组</button>
-        <button type="button" class="chip" data-view="flat" aria-pressed="false">平铺</button>
+        <button type="button" class="chip" data-view="flat" aria-pressed="true">平铺</button>
+        <button type="button" class="chip" data-view="group" aria-pressed="false">按歌曲分组</button>
       </div>
       <div class="controls" id="rec-filters" hidden>
         <span class="note" id="rec-filter-label"></span><button class="btn" id="rec-reset">清除共用筛选</button>
       </div>
-      <div class="scroll" id="rec-out" style="max-height:640px"></div>
+      <div class="scroll" id="rec-out" role="region" aria-label="游玩记录列表" tabindex="-1" style="max-height:640px"></div>
+      ${recordPaginationHtml('bottom')}
     </div>
   </section>
 
@@ -969,7 +892,7 @@ function renderHtml(m, meta, opts) {
   <section class="panel" id="tab-grid" aria-labelledby="heading-grid">
     <header class="panel-heading">
       <h2 id="heading-grid">定数一览</h2>
-      <p class="hint">按定数分组，一格一张谱面：大字是达成率（可切成分数），颜色是成绩段。点格子查看这张谱面的历史记录。</p>
+      <p class="hint">按定数分组，一格一张谱面。普通成绩在上方，有 Hard 成绩时显示在带 HD 标记的下方。可切换分数和达成率，点格子查看谱面历史。</p>
     </header>
     <div class="card">
       <p class="note grid-source" id="grid-source"></p>
@@ -1004,10 +927,6 @@ function renderHtml(m, meta, opts) {
           <button type="button" class="chip" data-sort="score" aria-pressed="false">按分数</button>
           <button type="button" class="chip" data-sort="lv" aria-pressed="true" title="先按定数降序，同定数内按达成率降序">定数 → 达成率</button>
         </div>
-      </div>
-      <div class="controls grid-export-row">
-        <button type="button" class="btn" id="grid-export">导出 10 级总表 PNG</button>
-        <span class="note" id="grid-export-note"></span>
       </div>
       <div id="grid-out"></div>
     </div>
@@ -1113,10 +1032,14 @@ async function main() {
   let meta = {};
   try { meta = JSON.parse(fs.readFileSync(path.join(metaDir, 'fetch-meta.json'), 'utf8')); } catch {}
   const songMeta = loadMeta(HERE, { fs, path });
-  const rows = normalize(raw, songMeta);
-  if (!rows.length) { console.error('快照里没有可用记录'); process.exit(1); }
-  const m = buildModel(rows, songMeta);
+  const m = buildSnapshotModel(raw, songMeta);
+  if (!m.rows.length && !m.ePlays) { console.error('快照里没有可用记录'); process.exit(1); }
   m.player = loadPlayer(metaDir);
+  console.log('游玩记录：' + intc(m.rows.length) + ' 局 · E ' + intc(m.ePlays) + ' 局（单独计数）');
+  emit('report-stats', {
+    records: m.rows.length, ePlays: m.ePlays, charts: m.chartTable.length,
+    days: m.dayModel.daily.length, first: m.dayModel.dates[0] || '', last: m.dayModel.dates.at(-1) || '',
+  });
 
   const files = exportCsv(m);
   console.log('CSV：' + PIVOT_DIR + '（' + files.length + ' 个）');
@@ -1132,33 +1055,31 @@ async function main() {
 
   // 玩家概览 / 综合能力图谱：player_info 落盘的 data/player.json（没有就整块不渲染）
   let profile = null;
-  let gradeIcons = null;
+  const gradeIcons = loadGradeIcons();
+  console.log('内置评级图标：' + gradeIcons.byGrade.size + '/9');
   let unlockCard = '';
+  let unlockMap, mapIcons;
   if (opts.noPlayer) console.log('玩家概览：已跳过（--no-player）');
   else {
-    try { profile = loadPlayerProfile(HERE); } catch (e) { console.log('  !! 玩家资料读取失败：' + e.message + '（跳过玩家概览）'); }
+    try { profile = loadPlayerProfile(HERE, metaDir); } catch (e) { console.log('  !! 玩家资料读取失败：' + e.message + '（跳过玩家概览）'); }
     if (!profile) console.log('玩家概览：没有 data/player.json（老快照），整块不渲染');
     else {
-      try { gradeIcons = loadGradeIcons({ root: HERE }); } catch (e) { console.log('  !! 评级图标读取失败：' + e.message + '（用文字兜底）'); }
-      const iconNote = gradeIcons ? ' · 评级图标 ' + gradeIcons.byGrade.size + '/9' : ' · 评级图标不可用';
-      console.log('玩家概览：' + (profile.name || '未命名') + ' · jubility ' + (profile.rating == null ? '—' : profile.rating.toFixed(1)) + (profile.radar ? ' · 能力图谱 6 维已内联' : ' · 没有雷达数据') + iconNote);
+      console.log('玩家概览：' + (profile.name || '未命名') + ' · jubility ' + (profile.rating == null ? '—' : profile.rating.toFixed(1)) + (profile.radar ? ' · 能力图谱 6 维已内联' : ' · 没有雷达数据'));
     }
     // 解禁跑图进度：music_map（data/unlock-map.json 或 player.json 的 extras）
     try {
-      const map = readUnlockMap(HERE);
-      if (map) {
-        unlockCard = unlockCardHtml(map, loadMapIcons({ root: HERE }));
-        if (unlockCard) console.log('解禁进度：' + map.routes.length + ' 条路线 · 已解锁 ' + map.unlocked + ' / ' + map.total);
+      unlockMap = readUnlockMap(HERE);
+      if (unlockMap) {
+        mapIcons = loadMapIcons({ root: HERE });
+        unlockCard = unlockCardHtml(unlockMap, mapIcons);
+        if (unlockCard) console.log('解禁进度：' + unlockMap.routes.length + ' 条路线 · 已解锁 ' + unlockMap.unlocked + ' / ' + unlockMap.total);
       } else console.log('解禁进度：没有 music_map 数据，整块不渲染');
     } catch (e) { console.log('  !! 解禁进度读取失败：' + e.message + '（跳过这一块）'); }
   }
 
   let version = '';
   try { version = fs.readFileSync(path.join(HERE, 'VERSION'), 'utf8').trim(); } catch {}
-  const exportMap = scanExports(OUT_DIR);   // 构建期扫一遍 out/：页面按 localStorage 里的主题挑图
-  const themedExports = Object.keys(exportMap.chart).length + Object.keys(exportMap.poster).length - 2;
-  if (themedExports > 0) console.log('图表：' + themedExports + ' 张主题图（页面跟着当前主题换，切主题不用重建）');
-  const html = renderHtml(m, meta, { version, exportMap, covers, profile, gradeIcons, unlockCard });
+  const html = await renderHtml(m, meta, { version, covers, profile, gradeIcons, unlockCard, unlockMap, mapIcons, noCovers: opts.noCovers });
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(OUT_HTML, html);
   const fsum = fontSummary();

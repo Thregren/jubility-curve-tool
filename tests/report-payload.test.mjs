@@ -17,7 +17,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { buildModel, loadMeta, normalize } from '../lib/model.mjs';
+import { buildSnapshotModel, loadMeta } from '../lib/model.mjs';
+import { GRADE_ORDER, gradeRows, loadGradeIcons } from '../lib/grade-icons.mjs';
+import { normalizePlayer } from '../lib/player-profile.mjs';
 import {
   COVER_FILL_JS, buildPayload, coverHtml, coverStats, loadCovers, normalizeCoverMap, songCell,
 } from '../lib/report-payload.mjs';
@@ -47,8 +49,8 @@ const hashOfSongs = (songs) => sha(JSON.stringify(Object.fromEntries(
 const raw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'records.json'), 'utf8'));
 const fetchMeta = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'fetch-meta.json'), 'utf8'));
 const songMeta = loadMeta(path.dirname(ROOT), { fs, path });
-const rows = normalize(raw, songMeta);
-const m = buildModel(rows, songMeta);
+const m = buildSnapshotModel(raw, songMeta);
+const rows = m.rows;
 const base = buildPayload(m, m.rows, fetchMeta, {});
 
 if (process.argv.includes('--print-hashes')) {
@@ -58,7 +60,9 @@ if (process.argv.includes('--print-hashes')) {
 
 test('记录行是 19 元组：0-17 逐位正确，[8]=当前榜池、[18]=当前分类来源', () => {
   assert.equal(base.recs.length, rows.length);
-  assert.equal(rows.length, 1145);
+  assert.equal(raw.length, 1145);
+  assert.equal(rows.length, 981);
+  assert.equal(base.meta.ePlays, 164);
   for (const rec of base.recs) assert.equal(rec.length, 19);
 
   // 语义重算一遍：下标含义写死在测试里，谁挪了位置这里就红
@@ -76,7 +80,7 @@ test('记录行是 19 元组：0-17 逐位正确，[8]=当前榜池、[18]=当�
   // 不再对「活的快照」写死哈希（每抓一次数据就会变，那种基准只会变成噪音）。
   // 真正要守的是：payload 的第 0-17 位 == 按语义重算出来的那一份，且两次构建完全确定。
   assert.equal(hashOfRecs(base.recs), hashOfRecs(expected), 'payload 与语义重算不一致（有字段被挪位/串位）');
-  const again = buildPayload(buildModel(rows, songMeta), m.rows, fetchMeta, {});
+  const again = buildPayload(buildSnapshotModel(raw, songMeta), null, fetchMeta, {});
   assert.equal(hashOfRecs(again.recs), hashOfRecs(base.recs), '同一份数据两次构建结果不同');
 
   // 人肉可读的一行：快照第一条
@@ -95,6 +99,23 @@ test('记录行是 19 元组：0-17 逐位正确，[8]=当前榜池、[18]=当�
       .map((r) => (r.scopeNow === 'pick' ? 1 : 0)),
   );
   assert.match(hashOfSongs(base.songs), /^[0-9a-f]{64}$/);
+});
+
+test('九档星标从程序资产加载，E 的账号评级数不进入谱面分布', () => {
+  const { byGrade } = loadGradeIcons();
+  assert.deepEqual([...byGrade.keys()], GRADE_ORDER);
+  for (const { uri } of byGrade.values()) {
+    assert.match(uri, /^data:image\/png;base64,iVBORw0KGgo/);
+  }
+
+  const profile = normalizePlayer({ nickName: 'Player', rating: 10, gradeStat: [
+    { grade: 9, count: 1 }, { grade: 2, count: 3 }, { grade: 1, count: 20 },
+  ] });
+  const rows = gradeRows(normalizePlayer(profile));
+  assert.equal(rows.length, 8);
+  assert.deepEqual(rows.filter((r) => r.count).map((r) => [r.name, r.total, r.share]), [
+    ['EXC', 4, 25], ['D', 4, 75],
+  ]);
 });
 
 test('songs[sid] 只有 t/g，或 t/g/c；没有封面时不能有 c 这个键', () => {

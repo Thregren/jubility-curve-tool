@@ -11,7 +11,8 @@
 // 口径全部来自 lib/model.mjs，出图交给 lib/render.mjs（浏览器 → Quick Look 兜底）。
 import fs from 'node:fs';
 import path from 'node:path';
-import { TOP_N, CUT_DATE, loadMeta, normalize, buildModel, DIFF_NAME } from './lib/model.mjs';
+import { pathToFileURL } from 'node:url';
+import { TOP_N, CUT_DATE, loadMeta, buildSnapshotModel, DIFF_NAME } from './lib/model.mjs';
 import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
 import { loadPlayer } from './lib/player.mjs';
@@ -66,7 +67,6 @@ function applyPens(p) {
   GRADES = p.grades; HEAT_EMPTY = p.heatEmpty; HEAT_RGB = p.heatRgb; HEAT_INK = p.heatInk;
   DIFF_COLOR = { 1: GREEN, 2: RUST, 3: BLUE };
 }
-applyPens(LIGHT_PENS);
 const DIFF_SHORT = { 1: 'BASIC', 2: 'ADVANCED', 3: 'EXTREME' };
 // 无衬线统一走 lib/fonts.mjs 的 "YYJ Sans"（内嵌 Noto Sans CJK）：
 // 这样换机器、换系统版本，字形和字重都不变；assets/fonts/ 不在时自动回落系统字体。
@@ -651,7 +651,8 @@ function panelTable(parts, model, geo) {
 }
 
 // ---------- 组装 ----------
-function render(model) {
+export function renderChart(model, paint = LIGHT_PENS) {
+  applyPens(paint);
   const delay = model.delay.n > 0;
   const tableTop = delay ? 1656 : 1376;
   const tableRows = Math.min(8, model.dayModel.daily.length);
@@ -703,13 +704,12 @@ function loadModel(dataFile) {
   }
   const raw = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
   const meta = loadMeta(HERE, { fs, path });
-  const rows = normalize(raw, meta);
-  if (!rows.length) { console.error('数据快照里没有可用记录'); process.exit(1); }
-  const m = buildModel(rows, meta);
+  const m = buildSnapshotModel(raw, meta);
+  if (!m.rows.length && !m.ePlays) { console.error('数据快照里没有可用记录'); process.exit(1); }
   m.player = loadPlayer(STATE_DIR);
   let fetchedAt = '';
   try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
-  m.meta = { fetchedAt, records: raw.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
+  m.meta = { fetchedAt, records: m.rows.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
   return m;
 }
 
@@ -757,7 +757,7 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   const model = loadModel(opts.data);
   const { daily } = model.dayModel;
-  if (!daily.length) { console.error('没有可绘制的数据点'); process.exit(1); }
+  if (!daily.length) { console.log('E ' + model.ePlays + ' 局，暂无 D 及以上成绩可绘制'); return; }
 
   const outDir = path.resolve(opts.out);
   fs.mkdirSync(outDir, { recursive: true });
@@ -766,8 +766,7 @@ function main() {
   let brief = '';
   let failures = 0;
   for (const id of targets) {
-    applyPens(id ? themePaint(id) : LIGHT_PENS);
-    const { svg, width, height } = render(model);
+    const { svg, width, height } = renderChart(model, id ? themePaint(id) : LIGHT_PENS);
     const base = path.join(outDir, id ? 'jubility-curve-' + id : 'jubility-curve');
     const svgPath = base + '.svg';
     const pngPath = base + '.png';
@@ -796,4 +795,4 @@ function main() {
   console.log(brief);
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

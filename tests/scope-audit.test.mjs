@@ -9,7 +9,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BOUND_TS, SCOPE_BOUND_TS, TOP_N, buildDaily, buildModel, buildReconcile, buildRuleCheck,
+  BOUND_TS, SCOPE_BOUND_TS, TOP_N, buildDaily, buildModel, buildSnapshotModel, buildReconcile, buildRuleCheck,
   epochTransitions, guessScopeOf, hasMetaOf, heuristicScope, loadFetchMeta, loadMeta,
   loadRatingInfo, normalize, rateForRating, ratingOf, scopeAt, scopeAtChart, scopeSrcAt,
 } from '../lib/model.mjs';
@@ -181,55 +181,48 @@ test('songGroups 把同一首歌的三难度聚合成一行', () => {
   assert.deepEqual(m.songGroups.map((x) => x.sid), ['10000002', '10000001']);
 });
 
-test('songGroups 里没打过的难度留 null，只有局数的谱面 best 记 0', () => {
+test('songGroups 只列纳入统计的谱面难度', () => {
   const raw = [
     rec(10000001, 1, 6, 60, 900000, 45.5),
-    rec(10000001, 3, 9, 0, 0, 0),   // 0 分：有局数、没有最佳
+    rec(10000001, 3, 9, 0, 0, 0),
   ];
   const g = build(raw).songGroups[0];
-  assert.deepEqual(g.lv, { 1: 6, 2: null, 3: 9 });
-  const ext = g.charts.find((c) => c.d === 3);
-  assert.equal(ext.plays, 1);
-  assert.equal(ext.bestRate, 0);
-  assert.equal(ext.bestRating, 0);
-  assert.equal(g.totalPlays, 2);
+  assert.deepEqual(g.lv, { 1: 6, 2: null, 3: null });
+  assert.deepEqual(g.charts.map((c) => c.d), [1]);
+  assert.equal(g.totalPlays, 1);
   assert.deepEqual(g.best, { rate: 60, rating: 45.5, d: 1 });
 });
 
-// ---------- (e) 0 分记录不进 best60 ----------
+// ---------- (e) E 评级单独计数 ----------
 
-test('0 分记录：计入局数，不进 best60、不拉低同谱面最佳', () => {
-  const raw = [
-    rec(10000001, 1, 8, 70, 950000, 70.7),
-    rec(10000001, 1, 8, 0, 0, 0),      // 秒退：不算成绩
-    rec(10000002, 3, 9, 0, 0, 0),      // 只有 0 分记录的谱面
-  ];
-  const m = build(raw);
-  assert.equal(m.best60.length, 1, '只有 1 张有效谱面进榜');
-  assert.equal(m.best60[0].chart, '10000001_1');
-  assert.equal(m.best60[0].rating, 70.7, '0 分那局不能顶掉个人最佳');
-  assert.equal(m.currentTotal, 70.7);
-
-  const zeroChart = m.chartTable.find((c) => c.chart === '10000002_3');
-  assert.equal(zeroChart.plays, 1);
-  assert.equal(zeroChart.valid, false);
-  assert.equal(zeroChart.inBest60, false);
-
-  // 分组视图同样：局数算、最佳不算
-  const g = m.songGroups.find((x) => x.sid === '10000002');
-  assert.deepEqual(g.best, { rate: 0, rating: 0, d: 3 });
-  assert.equal(g.totalPlays, 1);
-});
-
-test('0 分记录不参与每日游玩次数之外的统计（daily.plays 含、validPlays 不含）', () => {
+test('E 成绩的局数与其他统计独立，包括 0 分和没有详情的旧记录', () => {
   const raw = [
     rec(10000001, 1, 8, 70, 950000, 70.7),
     rec(10000001, 1, 8, 0, 0, 0),
+    rec(10000002, 3, 9, 40, 499999, 90, { hard: 1, t: T_AFTER + 86400 }),
+    rec(10000003, 3, 9, 41, 500000, 48, { g: 2 }),
+    { sid: '10000004', g: 'E' },
+    rec(10000005, 3, 9, 70, 810000, 80, { g: 1, easy: 1 }),
   ];
-  const day = buildDaily(normalize(raw, META));
-  assert.equal(day.daily[0].plays, 2);
-  assert.equal(day.daily[0].validPlays, 1);
-  assert.equal(day.daily[0].total, 70.7);
+  const m = buildSnapshotModel(raw, META);
+  assert.equal(m.ePlays, 4);
+  assert.equal(m.rows.length, 2);
+  assert.equal(m.chartTable.length, 2);
+  assert.equal(m.chartTable.find((c) => c.chart === '10000001_1').plays, 1);
+  assert.deepEqual(m.best60.map((r) => r.chart), ['10000001_1', '10000003_3']);
+  assert.equal(m.currentTotal, 118.7);
+  assert.equal(m.dayModel.daily.length, 1);
+  assert.equal(m.dayModel.daily[0].plays, 2);
+  assert.equal(m.dayModel.daily[0].validPlays, 2);
+  assert.equal(m.habits.plays, 2);
+  assert.equal(m.modes.hard, 0);
+  assert.equal(m.modes.easy, 0);
+
+  const onlyE = buildSnapshotModel([raw[1], raw[2], raw[4]], META);
+  assert.equal(onlyE.ePlays, 3);
+  assert.deepEqual(onlyE.rows, []);
+  assert.deepEqual(onlyE.dayModel.daily, []);
+  assert.deepEqual(onlyE.best60, []);
 });
 
 // ---------- 池子不足 30 的疑点要被写进 algorithmNotes ----------

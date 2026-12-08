@@ -8,6 +8,8 @@
 // 只读，不写任何东西。退出码：0 全过 / 1 有 FAIL / 2 有 WARN（--strict 时 1）
 import fs from 'node:fs';
 import path from 'node:path';
+import { GRADE_ORDER, loadGradeIcons } from '../lib/grade-icons.mjs';
+import { splitEPlays } from '../lib/model.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const argv = process.argv.slice(2);
@@ -31,14 +33,15 @@ const kb = (n) => (n > 1024 * 1024 ? (n / 1048576).toFixed(1) + ' MB' : Math.rou
 // ---------------------------------------------------------------- 1. 快照
 const RECORDS = path.join(ROOT, 'data', 'records.json');
 const META = path.join(ROOT, 'data', 'fetch-meta.json');
-const recs = readJson(RECORDS, null);
+const raw = readJson(RECORDS, null);
+const { records: recs, ePlays } = splitEPlays(Array.isArray(raw) ? raw : []);
 const meta = readJson(META, {});
-if (!Array.isArray(recs) || !recs.length) {
+if (!Array.isArray(raw) || !raw.length) {
   fail('快照', 'data/records.json 不存在或为空（先跑 node fetch.mjs）');
 } else {
   const charts = new Set(recs.map((r) => r.sid + '_' + r.d));
   const days = new Set(recs.map((r) => new Date(r.t * 1000 + 8 * 3600e3).toISOString().slice(0, 10)));
-  pass('快照', `${recs.length} 条 / ${charts.size} 谱面 / ${days.size} 天 / ${new Set(recs.map((r) => r.sid)).size} 首`);
+  pass('快照', `${recs.length} 条 / ${charts.size} 谱面 / ${days.size} 天 / ${new Set(recs.map((r) => r.sid)).size} 首 · E ${ePlays} 局另计`);
   const src = { tag: 0, guess: 0, default: 0, none: 0 };
   for (const r of recs) {
     const k = r.scopeSrc || 'none';
@@ -62,7 +65,7 @@ else warn('分类标签', '没有 data/song-tags.json —— 分类只能靠规�
 
 // 用快照 + 标签/规则重算 best60，跟服务器比
 function best60Total() {
-  if (!Array.isArray(recs)) return null;
+  if (!Array.isArray(raw) || !raw.length) return null;
   const best = new Map();
   for (const r of recs) {
     if (!r.rating) continue;
@@ -104,7 +107,7 @@ if (rating && rating.list_common && rating.list_pickup) {
 const SONGS = path.join(ROOT, 'data', 'songs-meta.json');
 const songs = readJson(SONGS, {});
 if (songs && Object.keys(songs).length) {
-  const played = new Set((recs || []).map((r) => String(r.sid)));
+  const played = new Set(recs.map((r) => String(r.sid)));
   const missing = [...played].filter((s) => !songs[s]);
   if (!missing.length) pass('曲库元数据', `${Object.keys(songs).length} 首，已游玩的全部覆盖`);
   else warn('曲库元数据', `${Object.keys(songs).length} 首；已游玩的 ${played.size} 首里 ${missing.length} 首查不到（会按规则兜底）`);
@@ -121,10 +124,11 @@ else {
   if (thumbs >= byId * 0.95) pass('封面', `原图 ${byId} / 缩略图 ${thumbs} / manifest ok ${okCount}`);
   else warn('封面', `原图 ${byId} / 缩略图 ${thumbs}（缩略图不足，报告会退化成占位图；跑 node covers.mjs --thumbs-only）`);
 }
-const grades = listDir(path.join(ROOT, 'data', 'grades'), /\.png$/i).length;
+const grades = loadGradeIcons({ root: ROOT }).byGrade.size;
 const maps = listDir(path.join(ROOT, 'data', 'maps'), /\.png$/i).length;
-if (grades >= 9 && maps >= 5) pass('图标', `评级 ${grades}/9 · 解禁 ${maps}/5`);
-else warn('图标', `评级 ${grades}/9 · 解禁 ${maps}/5（缺的会显示文字/空白兜底；fetch 会自动补）`);
+const gradeSummary = `内置评级 ${grades}/${GRADE_ORDER.length} · 解禁 ${maps}/5`;
+if (grades === GRADE_ORDER.length && maps >= 5) pass('图标', gradeSummary);
+else warn('图标', gradeSummary);
 
 // ---------------------------------------------------------------- 5. 产物
 const OUT = path.join(ROOT, 'out');

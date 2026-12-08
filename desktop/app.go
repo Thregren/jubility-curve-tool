@@ -49,6 +49,7 @@ type PortsInfo struct {
 
 type DataInfo struct {
 	Records      int    `json:"records"`
+	EPlays       int    `json:"ePlays"`
 	Charts       int    `json:"charts"`
 	Days         int    `json:"days"`
 	First        string `json:"first"`
@@ -517,7 +518,7 @@ func (a *App) applyStatus(st map[string]any) {
 	}
 	if d, ok := st["data"].(map[string]any); ok {
 		env.Data = &DataInfo{
-			Records: integer(d["records"]), Charts: integer(d["charts"]), Days: integer(d["days"]),
+			Records: integer(d["records"]), EPlays: integer(d["ePlays"]), Charts: integer(d["charts"]), Days: integer(d["days"]),
 			First: str(d["first"]), Last: str(d["last"]), FetchedAt: str(d["fetchedAt"]),
 			DetailFailed: integer(d["detailFailed"]),
 		}
@@ -865,7 +866,7 @@ func (a *App) applyFetchEvent(ev map[string]any) {
 		a.setSubstage("正在写入游玩快照")
 	case "done":
 		stats := DataInfo{
-			Records: integer(ev["records"]), Charts: integer(ev["charts"]), Days: integer(ev["days"]),
+			Records: integer(ev["records"]), EPlays: integer(ev["ePlays"]), Charts: integer(ev["charts"]), Days: integer(ev["days"]),
 			DetailFailed: integer(ev["detailFailed"]),
 		}
 		a.setState(func(s *State) {
@@ -876,7 +877,7 @@ func (a *App) applyFetchEvent(ev map[string]any) {
 		})
 		a.setProgress(67)
 		a.setSubstage(fmt.Sprintf("抓完了：%d 条记录 / %d 张谱面", stats.Records, stats.Charts))
-		a.logf("info", "抓取完成：%d 条记录，%d 张谱面，%d 个游玩日", stats.Records, stats.Charts, stats.Days)
+		a.logf("info", "抓取完成：%d 条记录，%d 张谱面，%d 个游玩日，E %d 局另计", stats.Records, stats.Charts, stats.Days, stats.EPlays)
 		if stats.DetailFailed > 0 {
 			a.logf("warn", "有 %d 条详情最终没拿到，已跳过（不影响其它记录）", stats.DetailFailed)
 		}
@@ -965,14 +966,28 @@ func (a *App) renderOutputs(ctx context.Context) {
 		return
 	}
 
-	if err := a.runNode(ctx, "report.mjs", []string{"--no-open"}, nil); err != nil {
+	stats := a.statsFromMeta()
+	if err := a.runNode(ctx, "report.mjs", []string{"--no-open"}, func(ev map[string]any) {
+		if str(ev["type"]) != "report-stats" {
+			return
+		}
+		if stats == nil {
+			stats = &DataInfo{}
+		}
+		stats.Records = integer(ev["records"])
+		stats.EPlays = integer(ev["ePlays"])
+		stats.Charts = integer(ev["charts"])
+		stats.Days = integer(ev["days"])
+		stats.First = str(ev["first"])
+		stats.Last = str(ev["last"])
+	}); err != nil {
 		a.fail("render", "透视报告没有生成成功", "报告失败通常是有记录字段异常，请把日志发出来。")
 		return
 	}
 	a.setProgress(92)
 
 	a.setState(func(s *State) { s.Substage = "正在保存报告和数据到归档目录" })
-	out, err := a.archiveOutput(started)
+	out, err := a.archiveOutput(started, stats)
 	if err != nil {
 		a.fail("render", "产物已生成，但归档失败："+shortError(err), "确认程序所在目录可写，或者用启动参数 --output-dir 指定一个目录。")
 		return
@@ -1007,7 +1022,7 @@ func (a *App) renderAgain() {
 
 // ---------- 归档 ----------
 
-func (a *App) archiveOutput(started time.Time) (*OutputInfo, error) {
+func (a *App) archiveOutput(started time.Time, stats *DataInfo) (*OutputInfo, error) {
 	src := filepath.Join(a.appDir, "out")
 	if !fileExists(filepath.Join(src, "report.html")) {
 		return nil, errors.New("没有找到 out/report.html")
@@ -1049,7 +1064,6 @@ func (a *App) archiveOutput(started time.Time) (*OutputInfo, error) {
 		}
 	}
 	logs := a.snapshot().Logs
-	stats := a.statsFromMeta()
 	if err := os.WriteFile(filepath.Join(dir, "运行日志.txt"), []byte(formatLogs(logs)), 0o644); err != nil {
 		return rollback(err)
 	}
@@ -1148,6 +1162,9 @@ func readmeText(a *App, stats *DataInfo, started time.Time) string {
 			fmt.Fprintf(&b, "（%s ~ %s）", stats.First, stats.Last)
 		}
 		b.WriteString("\n")
+		if stats.EPlays > 0 {
+			fmt.Fprintf(&b, "E 成绩另计：%d 局\n", stats.EPlays)
+		}
 		if stats.DetailFailed > 0 {
 			fmt.Fprintf(&b, "详情失败：%d 条（已跳过）\n", stats.DetailFailed)
 		}

@@ -264,30 +264,28 @@ TTY 下面再打一行会覆盖的进度条：`详情 812/1145  71%  38/s  ETA 9
 - 明细表行高会变，`line-height`/`padding` 跟着调；表格别被 40px 图挤爆。
 
 ### 4.2b 玩家区（v1.2 追加，用户 12-08 截图提的需求）
-四块卡，按顺序，缺数据就跳，全部受 `--no-player` 控制：
+玩家资料、雷达、服务器评级分布和解禁进度受 `--no-player` 控制。E 局数来自游玩快照，单独显示。
 
 | 卡 | 数据 | 模块 |
 | --- | --- | --- |
 | 玩家概览（jubility / 全网排名 / 综合排名 / 拥有歌曲 / 完成成就 / 等级 / 徽章） | `player_info` + `rank_role` | `lib/player-profile.mjs` → `loadPlayerProfile()` / `overviewRows()` |
 | 综合能力图谱（六维雷达，我的 vs 全服平均） | `player_info.radar` / `serverRadarAvg` | `lib/radar-player.mjs` → `radarSvg()` / `radarRows()` |
-| 评级次数（EXC/SSS/SS/S/A/B/C/D/E 九格 + 占比条） | `player_info.gradeStat` + `rank_grade` 图标 | `lib/grade-icons.mjs` → `gradeRows()` / `loadGradeIcons()` |
+| 评级次数（EXC 至 D 的谱面分布 + E 局数） | `player_info.gradeStat`、游玩快照、`assets/grades/` 星标 | `lib/grade-icons.mjs` → `gradeRows()` / `loadGradeIcons()` |
 | 歌曲解禁进度（RAINBOW/CHERRY/KUMQUAT/LIME/BLUEBERRY 五条路线） | `music_map` | `lib/unlock-map.mjs` → `unlockCardHtml()` |
 
 实测基线（2026-12-08，roleid 1007953）：jubility 5300.9 VIOLET · 全网 #708 · 综合 #163 ·
 拥有歌曲 464（曲库 499）· 完成成就 145（31.3%）· 等级 54 · 徽章 128 · 评级 EXC 2 / SSS 90 / SS 134 /
 S 176 / A 66 / B 27 / C 9 / D 0 / E 109（合计 613）· 解禁 20/61（23.10 / 91.70 / 16.70 / 25.00 / 8.30%）。
 
-### 4.3 明细记录：按歌曲分组（需求 4）
-- 默认「按歌曲分组」视图：一行 = 一首歌，单元格依次是 `BASIC / ADVANCED / EXTREME` 三格
-  （每格：定数、达成率、单曲值、局数；没打过的格子显示「—」并置灰）。点一行展开 = 该曲的全部记录。
-- 顶部新增视图切换：`分组 / 平铺`（默认分组）；难度筛选 chip 沿用现有 `data-diff` 机制，
-  分组视图下按「该曲至少要有一个被选难度」过滤，展开里只显示被选难度的记录。
+### 4.3 游玩明细
+- 默认平铺，每页 60 局。可切换到「按歌曲分组」，每首歌显示 `BASIC / ADVANCED / EXTREME` 三格。
+- 表格上下均可使用首页、上一页、下一页、末页或输入页码跳转，两组共用当前页和总页数。
 - 排序：分组视图按「三难度里最好的单曲值」默认降序，可点其它列。
 - 分页：分组视图按曲目数分页（**每页 30 首**，`GROUP_PER=30`）。
 - 展开面板显示该曲**实际打过的全部难度**（不受难度 chip 过滤，chip 只决定"哪些歌留下"）。
 - 分组表只有 **2 列**（`曲目 | BASIC/ADVANCED/EXTREME`），三个难度格放在同一个 `<td>` 的 `.diff-cells` 里；
   `<th>` 数量与展开行 `colspan` 必须由同一个函数算（`recordColSpan(view)`）。
-- 平铺视图 = 现有行为，保持不变（回归测试要盯）。
+- 点击曲名或谱面可查看对应的单局记录。
 
 ## 5. 验收（每条都要能跑）
 ```bash

@@ -1,4 +1,4 @@
-// 主题化导出：调色板展开、chart/poster 的 --theme CLI、构建期导出扫描。
+// 主题化导出：调色板、chart/poster 的 --theme CLI 和离线报告。
 //
 // 这里要 spawn 真正的 chart.mjs / poster.mjs（--svg-only，不起浏览器），所以先落一份
 // 合成快照到临时目录：不依赖本机 data/records.json（那是 .gitignore 里的本机数据）。
@@ -11,7 +11,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { DEFAULT_THEME, THEMES, themeList, themePalette } from '../lib/report-themes.mjs';
-import { hasExport, scanExports } from '../lib/report-exports.mjs';
+import { buildImageExports } from '../lib/report-exports.mjs';
+import { buildSnapshotModel } from '../lib/model.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TOKENS = ['bg', 'paper', 'surface', 'hair', 'ink', 'ink3', 'accent', 'glow'];
@@ -185,35 +186,19 @@ test('--all-themes --svg-only：14 套主题各出一张，走同一条渲染管
   }
 });
 
-test('scanExports: out/ → { chart, poster } 的映射（png 优先 + _default 兜底）', () => {
-  const dir = tmpDir('yyj-exports-');
-  for (const name of ['jubility-curve.png', 'jubility-curve-jubeat.png', 'jubility-curve-saucer.svg',
-    'mobile-poster.png', 'mobile-poster-jubeat.png', 'jubility-curve-jubeat.bak.png', 'unrelated.png']) {
-    fs.writeFileSync(path.join(dir, name), 'x');
-  }
-  const map = scanExports(dir);
-  assert.deepEqual(map.chart, {
-    jubeat: 'jubility-curve-jubeat.png',
-    saucer: 'jubility-curve-saucer.svg',
-    _default: 'jubility-curve.png',
+test('报告图片读取两份完整榜单、评级分布和实际解禁进度', () => {
+  const raw = JSON.parse(fs.readFileSync(getFixture().file, 'utf8'));
+  const model = buildSnapshotModel(raw);
+  const images = buildImageExports(model, {
+    profile: { grades: [{ grade: 9, count: 2 }, { grade: 1, count: 10 }] },
+    unlockMap: { unlocked: 1, total: 2, routes: [{ id: 1, name: 'CHERRY', cur: 1, max: 2, pct: 50 }] },
+    mapIcons: { byId: new Map([[1, { uri: 'data:image/png;base64,ICON' }]]) },
   });
-  assert.deepEqual(map.poster, { jubeat: 'mobile-poster-jubeat.png', _default: 'mobile-poster.png' });
-  assert.equal(hasExport(map.chart, dir), true);
-  assert.equal(hasExport(map.poster, dir), true);
-
-  // 空目录：只留约定文件名的 _default，hasExport 判 false（页面就不显示「图表」那一组）
-  const empty = tmpDir('yyj-exports-empty-');
-  const none = scanExports(empty);
-  assert.deepEqual(none.chart, { _default: 'jubility-curve.png' });
-  assert.deepEqual(none.poster, { _default: 'mobile-poster.png' });
-  assert.equal(hasExport(none.chart, empty), false);
-  assert.equal(hasExport(none.poster, empty), false);
-  assert.deepEqual(scanExports(path.join(empty, 'not-created')), none, '目录不存在也不能抛');
-
-  // 只有主题图、没有默认图：_default 退回约定名，但 hasExport 仍为 true
-  const themed = tmpDir('yyj-exports-themed-');
-  fs.writeFileSync(path.join(themed, 'mobile-poster-clan.svg'), 'x');
-  const only = scanExports(themed);
-  assert.equal(only.poster._default, 'mobile-poster.png');
-  assert.equal(hasExport(only.poster, themed), true);
+  assert.deepEqual(images.pools.map((pool) => pool.map((c) => c.sid)),
+    [model.best60Common, model.best60Pick].map((pool) => pool.map((c) => c.sid)));
+  assert.deepEqual(images.grades.filter((grade) => grade.count).map(({ name, count }) => [name, count]), [['EXC', 2]]);
+  assert.equal(images.ePlays, model.ePlays);
+  assert.equal(images.unlock.routes[0].pct, 50);
+  assert.equal(images.unlock.routes[0].icon, 'data:image/png;base64,ICON');
+  assert.deepEqual(buildImageExports(buildSnapshotModel([])).pools, [[], []]);
 });

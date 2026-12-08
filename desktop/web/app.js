@@ -491,6 +491,7 @@
           <div class="summary-line">
             ${stats.playerName ? `<span>玩家 <b>${esc(stats.playerName)}</b></span>` : ''}
             ${stats.records ? `<span>记录 <b>${num(stats.records)}</b></span>` : ''}
+            ${stats.ePlays ? `<span>E 成绩另计 <b>${num(stats.ePlays)}</b> 局</span>` : ''}
             ${stats.charts ? `<span>谱面 <b>${num(stats.charts)}</b></span>` : ''}
             ${stats.days ? `<span>游玩日 <b>${num(stats.days)}</b></span>` : ''}
             ${stats.first && stats.last ? `<span>区间 <b>${esc(stats.first)} ~ ${esc(stats.last)}</b></span>` : ''}

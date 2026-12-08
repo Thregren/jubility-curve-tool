@@ -95,9 +95,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: assets-${{ matrix.plat }}
-          path: |
-            dist/**/*.zip
-            dist/**/使用说明.txt
+          path: dist/**/*.zip
           if-no-files-found: error
 
   publish:
@@ -109,19 +107,37 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: /tmp/assets
-          merge-multiple: true
+          path: ${{ runner.temp }}/yyj-builds
+          pattern: assets-*
 
-      - name: 生成校验和
+      - name: 核对发行文件并生成校验和
+        shell: bash
         run: |
-          cd /tmp/assets
-          ls -la
-          if command -v sha256sum >/dev/null; then sha256sum *.exe *.zip > SHA256SUMS.txt; else shasum -a 256 *.exe *.zip > SHA256SUMS.txt; fi
-          cat SHA256SUMS.txt
+          staging="$RUNNER_TEMP/yyj-release"
+          mkdir -p "$staging"
+          for suffix in macos-arm64.zip macos-x64.zip windows-x64.exe windows-x64.zip windows-x64-cli.zip; do
+            filename="yyj-$TAG-$suffix"
+            matches=()
+            while IFS= read -r -d '' file; do
+              matches+=("$file")
+            done < <(find "$RUNNER_TEMP/yyj-builds" -type f -name "$filename" -print0)
+            if (( ${#matches[@]} != 1 )); then
+              echo "::error::发行文件 $filename 应有一份，实际找到 ${#matches[@]} 份"
+              exit 1
+            fi
+            cp "${matches[0]}" "$staging/$filename"
+          done
+          cd "$staging"
+          sha256sum *.exe *.zip > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
 
       - name: 挂到 release（单写入者，不并发）
         run: |
           R="$GITHUB_REPOSITORY"
-          gh release view "$TAG" -R "$R" >/dev/null 2>&1 || gh release create "$TAG" -R "$R" --title "$TAG" --generate-notes
-          gh release upload "$TAG" -R "$R" /tmp/assets/* --clobber
+          cd "$RUNNER_TEMP/yyj-release"
+          if gh release view "$TAG" -R "$R" >/dev/null 2>&1; then
+            gh release upload "$TAG" -R "$R" ./* --clobber
+          else
+            gh release create "$TAG" -R "$R" --verify-tag --title "$TAG" --generate-notes ./*
+          fi
           gh release view "$TAG" -R "$R" --json assets --jq '.assets[] | "\(.name) \(.size)"'

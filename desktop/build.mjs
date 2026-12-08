@@ -89,7 +89,7 @@ function stagePayload(plat, buildDir) {
   const stage = path.join(buildDir, 'payload-' + plat);
   fs.mkdirSync(stage, { recursive: true });
 
-  for (const f of ['fetch.mjs', 'report.mjs']) {
+  for (const f of ['fetch.mjs', 'report.mjs', 'chart.mjs', 'poster.mjs']) {
     fs.copyFileSync(path.join(ROOT, f), path.join(stage, f));
   }
   fs.writeFileSync(path.join(stage, 'VERSION'), opt.version + '\n');

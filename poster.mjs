@@ -12,7 +12,8 @@
 // 有判定延迟数据时，会多出一段「每日平均判定延迟」和最近几天的逐日数字。
 import fs from 'node:fs';
 import path from 'node:path';
-import { DIFF_NAME, LV_BANDS, loadMeta, normalize, buildModel } from './lib/model.mjs';
+import { pathToFileURL } from 'node:url';
+import { DIFF_NAME, LV_BANDS, loadMeta, buildSnapshotModel } from './lib/model.mjs';
 import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
 import { loadPlayer } from './lib/player.mjs';
@@ -70,7 +71,6 @@ function applyPens(p) {
   TREND_A = p.trendA; TREND_B = p.trendB;
   DIFF_COLOR = { 1: GREEN, 2: RUST, 3: BLUE };
 }
-applyPens(LIGHT_PENS);
 // 与 chart.mjs 同一套：内嵌 "YYJ Sans"，缺字体时回落系统字体（见 lib/fonts.mjs）。
 const SANS = FONT_STACK_ATTR;
 
@@ -206,7 +206,8 @@ function renderLevelGrid(parts, yTop, groups, thumbs) {
 }
 
 // ---------- 各段 ----------
-function render(model) {
+export function renderPoster(model, paint = LIGHT_PENS) {
+  applyPens(paint);
   const parts = [];
   const daily = model.dayModel.daily;
   const last = daily[daily.length - 1];
@@ -475,7 +476,8 @@ function render(model) {
   parts.push(T(PAD, y, '数据源：音游街游玩记录快照 ' + String(meta.fetchedAt || '').slice(0, 10)
     + ' · 生成 ' + new Date().toLocaleString('zh-CN', { hour12: false })
     + ' · 最后游玩 ' + last.date, { size: 16, fill: INK3 }));
-  parts.push(T(PAD, y + 26, '单曲 jubility 取服务端 rating；best60 = 累积历史最佳（COMMON / PICK UP 各 30 张）；0 分记录只计次数。', { size: 16, fill: INK3 }));
+  parts.push(T(PAD, y + 26, '单曲 jubility 取服务端 rating · COMMON / PICK UP 各取 30 张历史最佳 · E '
+    + model.ePlays + ' 局另计', { size: 16, fill: INK3 }));
   const H = Math.round(y + 62);
 
   const drawing = parts.join('\n');
@@ -498,27 +500,26 @@ function loadModel(dataFile) {
   }
   const raw = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
   const meta = loadMeta(HERE, { fs, path });
-  const rows = normalize(raw, meta);
-  if (!rows.length) { console.error('数据快照里没有可用记录'); process.exit(1); }
-  const m = buildModel(rows, meta);
+  const m = buildSnapshotModel(raw, meta);
+  if (!m.rows.length && !m.ePlays) { console.error('数据快照里没有可用记录'); process.exit(1); }
   m.player = loadPlayer(STATE_DIR);
   let fetchedAt = '';
   try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
-  m.meta = { fetchedAt, records: raw.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
-  // 定数一览：records 里打过的（chartTable）+ 曲库里有、还没玩过的 10 级谱面。
-  // 成绩一律以 chartTable 为准，曲库只补「张数」，和 report.mjs 的 attachCatalog 同一口径。
-  const gridRows = mergeCatalog(m.chartTable, loadGridCatalog()).filter((c) => c.lv >= 10);
-  m.grid = groupByBand(gridRows);
-  m.gridStats = bandStats(gridRows);
-  // 曲绘：covers/thumb 的 96px JPEG 直接内联成 data URI（SVG 走 Chrome 时没有 file:// 权限问题）。
-  // 一张 ~5 KB × 145 格 ≈ 700 KB，SVG 认了；读不到就退化成曲名首字方块。
-  m.gridThumbs = new Map();
+  m.meta = { fetchedAt, records: m.rows.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
+  let thumbs;
   try {
-    for (const [sid, t] of loadThumbs().bySid) {
-      if (t && typeof t.uri === 'string' && t.uri) m.gridThumbs.set(String(sid), t.uri);
-    }
+    thumbs = loadThumbs().bySid;
   } catch { /* 没下载过曲绘：退回首字方块 */ }
-  return m;
+  return withPosterGrid(m, loadGridCatalog(), thumbs);
+}
+
+export function withPosterGrid(model, catalog, thumbs = new Map()) {
+  const charts = mergeCatalog(model.chartTable, catalog).filter((c) => c.lv >= 10);
+  const gridThumbs = new Map();
+  for (const [sid, thumb] of thumbs) {
+    if (thumb && typeof thumb.uri === 'string' && thumb.uri) gridThumbs.set(String(sid), thumb.uri);
+  }
+  return { ...model, grid: groupByBand(charts), gridStats: bandStats(charts), gridThumbs };
 }
 
 // 曲库（fetch.mjs --library 的产物）里定数 >= 10 的谱面。没有这个文件就返回空数组，
@@ -583,6 +584,7 @@ function parseArgs(argv) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const model = loadModel(opts.data);
+  if (!model.rows.length) { console.log('E ' + model.ePlays + ' 局，暂无 D 及以上成绩可绘制'); return; }
 
   const outDir = path.resolve(opts.out);
   fs.mkdirSync(outDir, { recursive: true });
@@ -590,8 +592,7 @@ function main() {
   const targets = opts.allThemes ? THEME_IDS : [opts.theme];
   let failures = 0;
   for (const id of targets) {
-    applyPens(id ? themePaint(id) : LIGHT_PENS);
-    const { svg, width, height } = render(model);
+    const { svg, width, height } = renderPoster(model, id ? themePaint(id) : LIGHT_PENS);
     const base = path.join(outDir, id ? 'mobile-poster-' + id : 'mobile-poster');
     const svgPath = base + '.svg';
     const pngPath = base + '.png';
@@ -615,4 +616,4 @@ function main() {
     : '系统字体（' + f.reason + '）'));
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
