@@ -4,9 +4,9 @@
 
 | 产物 | 用途 |
 | --- | --- |
-| **`out/report.html`** | 离线交互报告，含玩家昵称/头像、逐日趋势、透视表、best60 榜单、谱面库和单局明细。双击打开，字体内嵌 |
+| **`out/report.html`** | 离线交互报告：玩家概览（jubility / 全网排名 / 拥有歌曲 / 完成成就）、综合能力图谱、评级次数、歌曲解禁进度、逐日趋势、透视表、best60 榜单、谱面库和单局明细。**曲名旁边带封面**，明细按歌曲合并三难度。双击打开，字体内嵌 |
 | `out/jubility-curve.png` | 横版看板图（电脑上看全貌）：主曲线 / 定数×达成率 / 练琴量 vs 涨幅 / 月度成绩构成 / 时段×星期 / 判定延迟 / 逐日表，另留 `.svg` |
-| `out/mobile-poster.png` | **手机长图**（1080 宽竖向瀑布流）：给手机翻看/分享排版，字号按小屏调过 |
+| `out/mobile-poster.png` | **手机长图**（1080 宽竖向瀑布流，约 6268 高）：给手机翻看/分享排版，含 **10 级定数一览**（曲绘 + 达成率，含未游玩谱面） |
 | `out/pivot/*.csv` | 明细、谱面库、best60、常用交叉表 —— Excel / Numbers 直接开 |
 
 ![曲线](out/jubility-curve.png)
@@ -56,6 +56,12 @@
 > 抓那几分钟**别动小程序**：token 只活十几分钟，它自己会刷新并把旧的踢掉。
 
 ## 几个视图看什么
+
+### 玩家概览
+首屏是账号档案：**jubility 5300.9（VIOLET）· 全网排名 #708 · 拥有歌曲 464 · 完成成就 145 · 等级 54 · 徽章 128**，
+下面三块并排：**综合能力图谱**（六维雷达，我的 vs 全服平均，含差值表与达标谱面数）、**评级次数**（EXC/SSS/SS/S/A/B/C/D/E 的局数 + 官方星级图标）、
+**歌曲解禁进度**（RAINBOW / CHERRY / KUMQUAT / LIME / BLUEBERRY 五条跑图路线，带进度条和水果图标）。
+数据来自 `player_info` / `rank_role` / `music_map` / `rank_grade` 四个接口，抓取时一次带走。
 
 ### 概览
 网页首屏显示 best60 趋势、两个榜池的合计与槽位、关键数据及近期个人最佳。点击曲线上的日期可查看当天的记录，横版看板和手机长图可从页首打开。
@@ -111,9 +117,12 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
 | 概念 | 口径 |
 | --- | --- |
 | 游玩日 | UTC+8 的 00:00 为界（实测所有记录都落在 13:00–21:59，没有跨零点的局） |
-| 单曲 jubility | 直接取服务端 `rating`；缺了才按 `floor(定数×12.5×达成率/99, 0.1)` 复算（实测误差 ≤0.1） |
+| 单曲 jubility | 直接取服务端 `rating`；缺了才按 `round(定数×12.5×达成率/99, 0.1)` 复算（**round 不是 floor**：floor 会差 512/1145 条，round 逐条全等） |
 | best60 | **COMMON 前 30 + PICK UP 前 30** 的单曲值合计（服务端就这么切） |
-| PICK UP | `音乐魔方` / `Ave.`，以及 2026-06-30 前的 `解禁Ⅰ`、之后的 `解禁Ⅱ`（分界日已固化在快照的 `scope` 字段） |
+| PICK UP | 三级取值：① `data/song-tags.json` 里服务器 `rating_info` 给的榜单标签；② 99 号段 / `音乐魔方` / `Ave.`；③ 当期解禁路线（2026-06-30 前是 `解禁Ⅰ`、之后是 `解禁Ⅱ`）。其余一律 COMMON |
+| 口径生效日 | **按"被评估的那一天"生效**，不是按游玩日期：2026-06-30 换代后 57 首解禁Ⅰ 曲目从 PICK UP 转 COMMON、19 首解禁Ⅱ 转入 PICK UP，服务器当天重算过 jubility，所以曲线在这一天有一次 −212.9 的真实回落 |
+| 分类来源 | 每条记录带 `scopeSrc`：`tag`（服务器榜单，最准）/ `guess`（号段+标签推断）/ `default`（曲库查不到，只能按 COMMON）。报告首屏会写「小程序抓取 N 张 / 本地推断 M 张」 |
+| 服务器对账 | 抓取时顺带取 `rating_info.rating_value`（服务器算的 TOTAL jubility），与本地 best60 合计比对：**5301.0 vs 5300.9，差 0.1**（服务端用未舍入值求和）。`|差| ≤ 0.2` 视为完全一致 |
 | 成绩段 | 由分数反推：E<50万 / D / C 70–79万 / B 80–84万 / A 85–89万 / S 90–94万 / SS 95–97万 / SSS 98万+ / EXC＝满点 |
 | 0 分记录 | 快照里 159 条（score=0、rate=0）。**计入次数，但不参与个人最佳、达成率、基准线** —— 否则同定数基准会被拖穿 |
 | 基准线 | 优先「同 `定数` + 同 `难度`」下你最佳达成率的中位数（至少 3 张谱面）；样本不足退回同定数中位（不分难度） |
@@ -139,18 +148,36 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
     ./run.command --doctor        体检：node/证书/代理/上游/浏览器/数据
     ./run.command --no-open       出完不自动打开
     ./run.command --token <t>     用现成 token 抓（跳过截包）
+    ./run.command --concurrency 50  详情抓取并发（**默认 50**，硬顶 64；连续空详情/限流会自动降半）
+    ./run.command --rate 7          每秒最多发几个详情请求（**默认 7**；实测持续 10/s 就回「请求太快了」，收到会自动再降）
+    ./run.command --fresh         忽略本地缓存重抓（缓存文件不删）
+    ./run.command --no-covers     跳过封面与图标同步
+    ./run.command --covers-only   只同步封面/图标，不抓记录
+    ./run.command --since 202601  只抓指定月份往后的记录
+    ./run.command --library       把全曲库补进 data/songs-meta.auto.json（**v1.2 起默认开**，约 150 次请求 / 20 秒）
+    ./run.command --no-library    关掉曲库补全，只抓游玩记录（省 20 秒）
 
 各脚本：
 
-    node chart.mjs  [--data 快照] [--svg-only]   横版看板图
-    node poster.mjs [--data 快照] [--svg-only]   手机长图
+    node chart.mjs  [--data 快照] [--svg-only] [--theme <id>|--all-themes] [--out 目录]   横版看板图
+    node poster.mjs [--data 快照] [--svg-only] [--theme <id>|--all-themes] [--out 目录]   手机长图
     node report.mjs [--data 快照] [--no-open] [--csv-only]   透视板 + CSV
     node scripts/package.mjs [--plat win32-x64]  打一个「解压即用」的整包到 dist/
     node scripts/gen-certs.mjs [--force]         纯 Node 生成 MITM 证书（不用 openssl）
     node scripts/fetch-font.mjs [--force]         从上游重建字体分包（需要 Python、fonttools、brotli）
-    node covers.mjs [--list|--force|--harvest 秒数]          曲绘封面下载
+    node covers.mjs [--list|--force|--harvest 秒数|--thumbs-only]   曲绘封面下载（--thumbs-only 只补 96px 缩略图）
+    node capture.mjs [--seconds 300]                        截包：把小程序所有接口响应落盘，用来找分类/新字段
+    node capture.mjs --analyze [--from-pools --write]       分析抓包，生成 data/song-tags.json（COMMON/PICK UP 真实分类）
+    node lib/model.mjs                                     口径自检：best60 / 服务器对账 / 逐张核对服务器榜单
+    node scripts/verify.mjs                                交付自检：快照·口径·封面·图标·报告·缓存一次查完
     node radar.mjs  [--no-svg] [--csv] [--fetch --token t]   六维雷达导出
     node scripts/fetch-runtime.mjs                            补/换内置 Node 运行时
+
+出图主题：14 套主题（`jubeat` 初代 / `default` 黑黄 / `ripples` / `knit` / `copious` / `saucer` /
+`fulfill` / `prop` / `qubell` / `clan` / `festo` / `ave` / `beyond` / `jubeat2020` 音乐魔方）。
+`--theme <id>` 出单套（文件名带后缀，如 `out/jubility-curve-jubeat.png`），`--all-themes` 一次出 14 套；
+不带参数仍出原来那张浅色图。报告里的「导出 → 看板图 / 手机长图」会**读浏览器 localStorage 里当前选的主题**
+去链对应文件，缺图时回落到默认那张并提示该跑哪条命令。
 
 环境变量：`YYJ_NODE`（强制指定 node）、`YYJ_BROWSER`（指定 Chromium 系浏览器）、`YYJ_RENDERER=chrome|quicklook`（强制渲染器）、`YYJ_ROLEID`（radar 抓全曲库时的 roleid）。
 
@@ -194,7 +221,7 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
     fetch.mjs               抓取：截 token、抓记录、抓详情、写快照
     chart.mjs               横版看板图（SVG → 无头浏览器/Quick Look → PNG）
     poster.mjs              手机长图（1080 宽竖向）
-    report.mjs              透视板 HTML + CSV + SUMMARY.md
+    report.mjs              透视板 HTML + CSV
     covers.mjs              曲绘下载 / 边浏览边收集
     radar.mjs               六维雷达导出
     meta.mjs                从本地曲库导出曲名/世代

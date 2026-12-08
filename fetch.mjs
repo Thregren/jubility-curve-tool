@@ -20,8 +20,15 @@ import { createSysProxy, restoreFromBackup, describePlatform, platform } from '.
 import { createRootCA } from './lib/cacert.mjs';
 import { ensureCertFiles, certsPresent } from './lib/certgen.mjs';
 import { findBrowser, hasQuickLook } from './lib/browser.mjs';
-import { emit } from './lib/progress.mjs';
+import { emit as emitProgressEvent } from './lib/progress.mjs';
 import { extractProfile } from './lib/player.mjs';
+// 抓取核心（月份/列表/详情并发/补抓/scope）在 lib/crawl.mjs，缓存与日志在 lib/store.mjs。
+// 这里只留 api() 注入和编排：MITM、证书、token、代理、doctor、statusJson 一行都没动。
+import {
+  MONTHS, crawlRecords, fetchDetails, repairDetails, makeScopeAt,
+  makeRawDumper, makeSampleDumper, HARD_MAX_CONCURRENCY,
+} from './lib/crawl.mjs';
+import * as store from './lib/store.mjs';
 
 // 版本闸门：脚本用到 import.meta.dirname（Node 20.11 起才有），太旧的版本给句人话
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
@@ -59,6 +66,52 @@ const PLAYER = path.join(STATE_DIR, 'player.json');
 const PROXY_BACKUP = path.join(STATE_DIR, '.sysproxy-backup.json');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// ---- v1.2 新增落盘位置（需求 6 + 8） ----
+// 都挂在 STATE_DIR 下：GUI 宿主注入 YYJ_STATE_DIR 后，缓存/日志跟着快照走，不会散在 payload 目录里。
+const CACHE_DIR = path.join(STATE_DIR, 'cache');     // data/cache/{details.json, lists/}
+const LOGS_DIR = path.join(STATE_DIR, 'logs');       // data/logs/fetch-<ts>.ndjson + fetch.log
+const RATING_INFO = path.join(STATE_DIR, 'rating-info.json');   // rating_info 原始响应
+const AUTO_META = path.join(HERE, 'data', 'songs-meta.auto.json');  // --library 的产物（只读不改 songs-meta.json）
+const GRADE_TABLE = path.join(HERE, 'data', 'grade-table.json');    // rank_grade 的 9 档评级（lib/grade-icons.mjs 读它）
+const GRADE_DIR = path.join(HERE, 'data', 'grades');                // 评级图标 PNG
+const UNLOCK_MAP = path.join(HERE, 'data', 'unlock-map.json');      // music_map 原样（{mapId,list,at}）
+const MAP_DIR = path.join(HERE, 'data', 'maps');                    // 解禁跑图水果图标
+const FIRST_MONTH = '202511';                        // 本项目第一份快照所在的月份
+const DEFAULT_CONCURRENCY = 50;                      // --concurrency 默认值：50 起步，服务端一有压力就自适应降半
+const COVER_CONCURRENCY = 6;                         // 曲绘站是 CDN，并发别太高（契约 §2.3）
+let LOG = null;                                      // createLogger() 建出来的运行日志
+
+// 所有进度事件统一从这里出去：一路 emit()（GUI 宿主解析 @@YYJ@@），一路写 data/logs 的两套日志。
+// 用「包装同名函数」而不是改每个调用点 —— token/代理/证书那些代码一个字都不用动，事件却全进日志。
+function emit(type, data = {}) {
+  emitProgressEvent(type, data);
+  if (LOG) LOG.event(type, data);
+}
+
+// 相对项目根显示路径（日志/体检里读起来短一点）
+function rel(p) {
+  try {
+    const r = path.relative(HERE, p);
+    return r && !r.startsWith('..') ? r : p;
+  } catch { return p; }
+}
+
+// 人类日志的分隔行：每次运行 start 一段、done/fail 收尾（契约 §3.3）
+function logSection(kind) {
+  if (!LOG) return;
+  const d = new Date();
+  const p2 = (x) => String(x).padStart(2, '0');
+  LOG.text('===== ' + kind + ' ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) +
+    ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()) + ' =====');
+}
+
+function fmtBytes(n) {
+  const v = Number(n) || 0;
+  if (v < 1024) return v + ' B';
+  if (v < 1024 * 1024) return (v / 1024).toFixed(0) + ' KB';
+  return (v / 1024 / 1024).toFixed(1) + ' MB';
+}
+
 // ---- 命令行参数 ----
 function parseArgs(argv) {
   const o = {
@@ -66,6 +119,9 @@ function parseArgs(argv) {
     noCa: false, caUninstall: false, proxyMode: '', upstream: undefined,
     mitmPort: 0, pacPort: 0, services: [], allServices: false, waitSeconds: 0, doctor: false,
     statusJson: false,
+    // v1.2（需求 5 + 8）
+    concurrency: 0, rate: 0, cooldown: 5, fresh: false, noCovers: false, coversOnly: false, since: '', sleepMs: 0,
+    library: true,   // 默认补全曲库（约 150 次请求 / 20 秒）；--no-library 关掉
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -94,6 +150,16 @@ function parseArgs(argv) {
       case '--mitm-port': o.mitmPort = Number(val()) || 0; break;
       case '--pac-port': o.pacPort = Number(val()) || 0; break;
       case '--upstream': { const v = val(); o.upstream = v === 'none' ? null : v; break; }
+      case '--concurrency': o.concurrency = Number(val()) || 0; break;
+      case '--rate': o.rate = Number(val()) || 0; break;
+      case '--cooldown': o.cooldown = Number(val()) || 0; break;
+      case '--fresh': o.fresh = true; break;
+      case '--no-covers': o.noCovers = true; break;
+      case '--covers-only': o.coversOnly = true; break;
+      case '--since': o.since = val(); break;
+      case '--sleep': o.sleepMs = Math.max(0, Number(val()) || 0); break;
+      case '--library': o.library = true; break;
+      case '--no-library': o.library = false; break;
       case '--help': case '-h': o.help = true; break;
       default:
         if (a.startsWith('--')) throw new Error('不认识的参数：' + a + '（--help 看用法）');
@@ -120,6 +186,16 @@ function printHelp() {
     '  --wait <s>        等 token 的秒数（默认 300）',
     '  --mitm-port <n>   本机 MITM 端口（默认 8899）',
     '  --pac-port <n>    本机 PAC 端口（默认 45931）',
+    '  --concurrency <n> 详情并发数（默认 50，最大 ' + HARD_MAX_CONCURRENCY + '；连续空详情/限流会自动降半）',
+    '  --rate <n>      每秒最多发几个详情请求（默认 7；实测持续 10/s 就会回「请求太快了」，收到限流会自动再降）',
+    '  --cooldown <秒> 截到 token 后先等几秒再抓（默认 5，给小程序把在途请求跑完，别抢它的配额）',
+    '  --since <YYYYMM>  只抓这个月及以后的记录（默认 ' + FIRST_MONTH + ' 起全部）',
+    '  --fresh           忽略详情/月度缓存重抓一遍（缓存文件保留，不删）',
+    '  --no-covers       跳过曲绘同步',
+    '  --covers-only     只跑曲绘同步，不抓游玩数据',
+    '  --sleep <ms>      每抓完一条详情睡这么多毫秒（默认 0，不睡）',
+    '  --library         （默认已开）顺带把整个曲库抓成 data/songs-meta.auto.json（约 150 次请求 / 20 秒）',
+    '  --no-library      关掉曲库补全（只抓游玩记录，省 20 秒）',
   ].join('\n'));
 }
 
@@ -316,6 +392,94 @@ async function doctor(opts) {
   } catch {
     console.log('  数据快照：还没有 data/fetch-meta.json');
   }
+  // 服务器口径（对账用）：fetch-meta.json 优先，其次 player.json
+  const fm = store.readJson(META, null) || {};
+  const pj = store.readJson(PLAYER, null) || {};
+  const ps = (fm.player && typeof fm.player === 'object') ? fm.player : {};
+  let norm = (pj.normalized && typeof pj.normalized === 'object') ? pj.normalized : {};
+  if (!Object.keys(norm).length) {
+    // 老/手写的 player.json 没有 normalized 块（比如直接从截包落的），现算一份
+    try {
+      const mod = await import('./lib/player-profile.mjs');
+      const p = mod.normalizePlayer(pj);
+      if (p) norm = p;
+    } catch { /* 没有就算了 */ }
+  }
+  const firstNum = (...vals) => {
+    for (const v of vals) { const n = Number(v); if (Number.isFinite(n) && v !== null && v !== '') return n; }
+    return null;
+  };
+  let tagInfo = { count: 0, tags: null, file: null };
+  try { tagInfo = await loadSongTags(); } catch (e) { console.log('  分类标签：读失败（' + e.message + '）'); }
+  const jub = firstNum(fm.jubilityServer, SERVER_TOTALS.jubility, ps.rating, pj.rating, norm.rating);
+  const rname = fm.ratingName || ps.ratingName || pj.ratingName || norm.ratingName || '';
+  const jrank = firstNum(fm.jubilityRank, ps.jubilityRank, pj.jubilityRank,
+    norm.rank && norm.rank.jubility);
+  const songs = firstNum(ps.songs, pj.songNum, fm.songNumServer, norm.songs);
+  console.log('  服务器 jubility ' + (jub == null ? '—' : jub) + '（' + (rname || '?') + '）/ 本地 tag ' + (tagInfo.count || 0) + ' 张');
+  const lv = firstNum(ps.lv, norm.lv);
+  const exp = firstNum(ps.exp, norm.exp);
+  const expMax = firstNum(ps.expMax, norm.expMax);
+  const achieves = firstNum(ps.achieves, norm.achieves);
+  const badges = firstNum(ps.badges, norm.badges);
+  console.log('  玩家概览：Lv ' + (lv ?? '?') + ' · exp ' + (exp ?? '?') + '/' + (expMax ?? '?') +
+    ' · 曲库 ' + (songs == null ? '?' : songs) + ' · 成就 ' + (achieves ?? '?') + ' · 徽章 ' + (badges ?? '?') +
+    ' · jubility rank ' + (jrank == null ? '?' : jrank));
+  // 评级图标 / 封面 / 缓存命中
+  let gradeTotal = 9;
+  let gradeHave = 0;
+  try {
+    const gt = store.readJson(path.join(HERE, 'data', 'grade-table.json'), null);
+    if (gt && Array.isArray(gt.grades) && gt.grades.length) gradeTotal = gt.grades.length;
+    if (fs.existsSync(GRADE_DIR)) gradeHave = fs.readdirSync(GRADE_DIR).filter((n) => /^\d+\.png$/.test(n)).length;
+  } catch { /* 读不到就按 0 */ }
+  let coverOk = '—';
+  let coverAll = '—';
+  try {
+    const mod = await import('./lib/covers.mjs');
+    if (typeof mod.readManifest === 'function') {
+      const mf = mod.readManifest();
+      const entries = mf instanceof Map ? [...mf.values()] : (Array.isArray(mf) ? mf : Object.values(mf || {}));
+      coverAll = entries.length;
+      coverOk = entries.filter((e) => e && e.ok !== false).length;
+    }
+  } catch { /* 模块不在 */ }
+  let mapRoutes = [];
+  try {
+    const um = store.readJson(UNLOCK_MAP, null);
+    if (um && Array.isArray(um.list)) {
+      mapRoutes = um.list.map((r) => String((r && r.name) || '?') + ' ' + (Number(r && r.curProg) || 0) + '/' + (Number(r && r.maxProg) || 0));
+    }
+  } catch { /* 没有就没有 */ }
+  if (!mapRoutes.length) mapRoutes = (norm.unlockMap && Array.isArray(norm.unlockMap.routes))
+    ? norm.unlockMap.routes.map((r) => r.name + ' ' + r.cur + '/' + r.max) : [];
+  if (mapRoutes.length) console.log('  解禁跑图 ' + mapRoutes.join(' · '));
+  let mapTotal = mapRoutes.length || 5;
+  let mapHave = 0;
+  try {
+    if (fs.existsSync(MAP_DIR)) mapHave = fs.readdirSync(MAP_DIR).filter((n) => /\.png$/.test(n)).length;
+  } catch { /* 读不到按 0 */ }
+  console.log('  评级图标 ' + gradeHave + '/' + gradeTotal + ' · 解禁图标 ' + mapHave + '/' + mapTotal +
+    ' · 封面 ' + coverOk + '/' + coverAll + ' · 缓存命中 ' + store.cacheStats(CACHE_DIR).details);
+  // v1.2：分类标签 / 缓存 / 日志三个新目录的状态（需求 6 + 8）
+  if (tagInfo.tags) {
+    const from = fm.tagsFrom && typeof fm.tagsFrom === 'object' ? JSON.stringify(fm.tagsFrom) : '';
+    console.log('  分类标签：' + rel(tagInfo.file || '') + '（' + tagInfo.count + ' 张' +
+      (tagInfo.tags.generatedAt ? '，生成于 ' + String(tagInfo.tags.generatedAt).replace('T', ' ').slice(0, 19) : '') +
+      (tagInfo.tags.serverTotal != null ? '，服务器 TOTAL ' + tagInfo.tags.serverTotal : '') +
+      (from ? '，来源 ' + from : '') + '）');
+  } else {
+    console.log('  分类标签：没有 data/song-tags.json（scope 只能靠启发式猜；跑一次抓取拿到 rating_info 就会生成）');
+  }
+  const cs = store.cacheStats(CACHE_DIR);
+  console.log('  抓取缓存：' + (cs.exists
+    ? '详情 ' + cs.details + ' 条（' + fmtBytes(cs.detailsBytes) + '）、月度列表 ' + cs.lists.length + ' 个（' + fmtBytes(cs.listsBytes) + '）' +
+      (cs.lists.length ? '［' + cs.lists.map((x) => x.yymm + ':' + x.items).join(' ') + '］' : '')
+    : '还没有（第一次抓取后生成）') + ' — ' + rel(CACHE_DIR));
+  const ls = logsStats(LOGS_DIR);
+  console.log('  抓取日志：' + (ls.exists
+    ? ls.runs + ' 次运行、共 ' + fmtBytes(ls.bytes) + (ls.latest ? '，最近 ' + ls.latest.name : '')
+    : '还没有') + ' — ' + rel(LOGS_DIR));
 }
 
 // 微信在不在跑（Windows 上新版客户端叫 Weixin.exe，旧版叫 WeChat.exe）
@@ -524,14 +688,23 @@ async function waitToken(seconds) {
   const hhmmss = new Date().toTimeString().slice(0, 8);
   console.log('');
   console.log('==================================================');
-  console.log('  已截到登录态（' + hhmmss + '），微信那边可以退出去了');
-  console.log('  脚本开始抓取，约 1-3 分钟（视记录数），进度会在下面实时打出来');
-  console.log('  抓取期间请不要关闭这个窗口');
+  console.log('  ✅ 已截到登录态（' + hhmmss + '）');
+  console.log('  ⚠ 现在请立刻退出小程序（返回微信首页即可，别让它在后台刷新）');
+  console.log('     原因：服务端每秒只放行约 7~8 个请求，抓取和它抢同一份配额，');
+  console.log('     小程序留在前台会拿到「请求太快了」，表现出来就是界面加载不全。');
+  console.log('  ⏱ 抓取约 1-3 分钟（视记录数），进度会在下面实时打出来；期间别关这个窗口');
   console.log('==================================================');
   console.log('');
   emit('login', { phase: 'captured', roleid: ROLEID });
   // 两样都齐了才还原系统代理：MITM 已停，代理还指着会造成后续请求卡到超时
   releaseSystemProxy();
+  // 让小程序把手上那批在途请求跑完再开始抢配额（否则它会被我们挤成「加载不全」）
+  const cd = Number(activeOpts && activeOpts.cooldown);
+  const wait = Number.isFinite(cd) && cd >= 0 ? cd : 5;
+  if (wait > 0) {
+    console.log('  冷却 ' + wait + ' 秒，等小程序的请求先跑完…');
+    await sleep(wait * 1000);
+  }
   return session.token;
 }
 
@@ -583,73 +756,16 @@ function post(body) {
 
 let expired = 0;
 let tokenAttempts = 0;
-let dumpedDetail = false;
-
-// 原始响应归档：data/raw/details-<时间>.ndjson，一行一条。
-// 存的是接口给的 musicDetail 原文（含 musicGraph/likeCount/have_score 这些还没用上的字段），
-// 以后想换口径、加指标，直接从归档里重算，不用再抓一遍。默认开，--no-raw 关。
-let rawFile = null;
-function rawDump(rec, md) {
-  if (process.env.YYJ_NO_RAW === '1') return;
-  try {
-    if (!rawFile) {
-      const dir = path.join(STATE_DIR, 'raw');
-      fs.mkdirSync(dir, { recursive: true });
-      rawFile = path.join(dir, 'details-' + new Date().toISOString().replace(/[:.]/g, '-') + '.ndjson');
-      console.log('  原始响应归档：' + path.relative(HERE, rawFile));
-    }
-    fs.appendFileSync(rawFile, JSON.stringify({ id: rec.id, playTime: rec.playTime, musicDetail: md }) + '\n');
-  } catch (e) { /* 归档失败不影响主流程 */ }
-}
-
-// 一条详情里真正值得存的字段。musicDetail 里还有 musicGraph（120 段密度直方图，求和=物量）、
-// have_score、isLike/likeCount 等，先不存（会显著撑大快照），需要时再加。
-function pickDetail(md, ss) {
-  return {
-    rating: ss.rating, musicRate: ss.musicRate, pic: md.pic || '',
-    radar: md.radarData || null, notes: md.noteCount, length: md.songLength,
-    // 模式：isHard 在 musicDetail 上，easyMode 在 song_score 上（两个都记，别猜）
-    isHard: md.isHard, easyMode: ss.easyMode,
-    // 判定：真实计数是 perfect/great/good/poor/miss；ex* 是另一套（这些谱面上全是 0）
-    perfect: ss.perfect, great: ss.great, good: ss.good, poor: ss.poor, miss: ss.miss,
-    fast: ss.fastCount, slow: ss.slowCount,
-    maxCombos: ss.maxCombos, isExc: ss.isExc, isFc: ss.isFc, clear: ss.isClear,
-    exScore: ss.exScore, markerId: ss.markerId,
-    newRecord: [ss.newRecordCombo, ss.newRecordDelta, ss.newRecordEx],
-    like: md.isLike, likeCount: md.likeCount, haveScore: md.have_score,
-    // 判定延迟：judgeErrors 是「每个音符的偏差」数组，取平均才是界面上那个数
-    delay: judgeDelayOf(ss.judgeErrors),
-  };
-}
-
-// judgeErrors 在接口里是数组（每个音符的判定偏差）。空数组 = 这一局没记录，不能当 0。
-function judgeDelayOf(je) {
-  if (je == null) return null;
-  if (typeof je === 'number') return Number.isFinite(je) ? je : null;
-  if (Array.isArray(je)) {
-    const v = je.map(Number).filter((x) => Number.isFinite(x));
-    if (!v.length) return null;
-    return Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 100) / 100;
-  }
-  return null;
-}
-
-// 只在排查字段名时用：把一条 play_record_detail 的原始结构落盘，别在生产流程里开
-function dumpDetailOnce(md, ss) {
-  if (!process.env.YYJ_DUMP_DETAIL || dumpedDetail) return;
-  dumpedDetail = true;
-  try {
-    fs.writeFileSync(path.join(STATE_DIR, '.detail-sample.json'), JSON.stringify({
-      at: new Date().toISOString(),
-      musicDetailKeys: Object.keys(md || {}),
-      songScore: ss || null,
-      songScoreKeys: ss ? Object.keys(ss) : [],
-      radarData: (md && md.radarData) || null,
-      musicGraphLen: ((md && md.musicGraph) || []).length,
-    }, null, 1));
-    console.log('  (已把一条详情响应存到 data/.detail-sample.json —— 用来核对字段名)');
-  } catch (e) { console.log('  (详情样本没存成：' + e.message + ')'); }
-}
+// ---- 原始响应归档 / 详情字段提取 ----
+// rawDump()/pickDetail()/judgeDelayOf() 已挪到 lib/crawl.mjs（那边是唯一实现），这里只做两个工厂：
+//   rawDump  → data/raw/details-<时间>.ndjson（musicDetail 原文，默认开，YYJ_NO_RAW=1 关）
+//   sample   → data/.detail-sample.json（核对字段名用，YYJ_DUMP_DETAIL=1 才开）
+const rawDump = makeRawDumper({
+  dir: path.join(STATE_DIR, 'raw'),
+  log: (s) => console.log(s),
+  display: (f) => path.relative(HERE, f),
+});
+const sampleDump = makeSampleDumper({ dir: STATE_DIR, log: (s) => console.log(s) });
 
 async function api(action, extra = {}, tries = 4) {
   for (let i = 0; i < tries; i++) {
@@ -751,11 +867,63 @@ async function downloadAvatar(url) {
 
 let PLAYER_PROFILE = null;
 
+// 服务器自己算的 TOTAL jubility / 曲库总数（player_info 的 data.rating / data.songNum）。
+// 用途：给本地 best60 对账 —— 用户说的「算错」就是本地口径和这个数的差。
+// 抓不到就全是 null（不抛、不猜），fetch-meta.json 里照样写这些字段。
+let SERVER_TOTALS = { jubility: null, songNum: null, lv: null, ratingName: '', nickName: '', rank: null, at: null };
+// fetch-meta.json 的 `player` 块（等级/经验/徽章/成就/排名…），fetchPlayer 里填
+let PLAYER_STATS = null;
+let PLAYER_EXTRAS = {};      // rank_role / music_map 的原始 data（player.json 的 extras）
+
+// 可选接口：失败就是没有（1 次请求，不重试、不抛）
+async function optionalInfo(action) {
+  try {
+    const j = await api(action, {}, 1);
+    if (!j || j.ok === false) return null;
+    const d = (j.data && typeof j.data === 'object') ? j.data : j;
+    return { at: new Date().toISOString(), ok: true, data: d };
+  } catch {
+    return null;
+  }
+}
+
+function pickServerTotals(j) {
+  const d = j && j.data && typeof j.data === 'object' ? j.data : (j && typeof j === 'object' ? j : {});
+  const num = (...keys) => {
+    for (const k of keys) {
+      const v = d[k];
+      if (v == null || v === '') continue;
+      const n = Number(v);
+      if (Number.isFinite(n)) return n;
+    }
+    return null;
+  };
+  const text = (...keys) => {
+    for (const k of keys) {
+      const v = d[k];
+      if (typeof v === 'string' && v.trim()) return v.trim().slice(0, 40);
+    }
+    return '';
+  };
+  return {
+    // data.rating 是 TOTAL jubility（截包实测 5300.9），不是某一局的单曲值
+    jubility: num('rating', 'totalRating', 'jubility', 'totalJubility', 'total_rating', 'ratingValue'),
+    songNum: num('songNum', 'song_num', 'songCount', 'songTotal', 'totalSong', 'musicNum'),
+    lv: num('lv', 'level', 'playerLv'),
+    ratingName: text('ratingName', 'rating_name', 'rankName'),
+    nickName: text('nickName', 'nickname', 'name'),
+    rank: num('jubilityRank', 'jubility_rank', 'rank'),
+    at: new Date().toISOString(),
+  };
+}
+
 async function fetchPlayer() {
   try {
     const j = await api('player_info', { playerId: 0 }, 5);
     if (!j || j.ok === false) throw new Error((j && j.message) || 'player_info 返回失败');
+    const raw = j;                                       // 整份响应原样存（字段原名不变）
     const p = extractProfile(j, ROLEID);
+    SERVER_TOTALS = pickServerTotals(j);
     const name = p.name || (ROLEID ? '玩家 ' + ROLEID : '音游街玩家');
     let avatarFile = '';
     if (p.avatarUrl) {
@@ -767,27 +935,104 @@ async function fetchPlayer() {
         console.log('  !! 头像没下载成（' + e.message + '），报告里会用名字首字徽标');
       }
     }
-    fs.writeFileSync(PLAYER, JSON.stringify({
+
+    // 两个可选接口（全网综合排名 / 解禁跑图进度），各 1 次，失败跳过
+    const extras = {};
+    const rankRole = await optionalInfo('rank_role');
+    if (rankRole) extras.rankRole = rankRole;
+    else console.log('  (rank_role 没取到，跳过综合排名)');
+    const musicMap = await optionalInfo('music_map');
+    if (musicMap) extras.musicMap = musicMap;
+    else console.log('  (music_map 没取到，跳过解禁进度)');
+    PLAYER_EXTRAS = extras;
+
+    // 概览交给 lib/player-profile.mjs 算（模块不在就退回自己抠的字段）
+    let normalized = null;
+    try {
+      const mod = await import('./lib/player-profile.mjs');
+      const base = mod.normalizePlayer(raw);
+      normalized = base ? mod.mergeExtras(base, extras) : null;
+    } catch { normalized = null; }
+
+    PLAYER_STATS = {
+      name: (normalized && normalized.name) || name,
+      lv: (normalized && normalized.lv != null) ? normalized.lv : SERVER_TOTALS.lv,
+      exp: normalized ? normalized.exp : null,
+      expMax: normalized ? normalized.expMax : null,
+      jubilityRank: normalized && normalized.rank && normalized.rank.jubility != null
+        ? normalized.rank.jubility : SERVER_TOTALS.rank,
+      songs: (normalized && normalized.songs != null) ? normalized.songs : SERVER_TOTALS.songNum,
+      achieves: normalized ? normalized.achieves : null,
+      badges: normalized ? normalized.badges : null,
+      rating: SERVER_TOTALS.jubility,
+      ratingName: SERVER_TOTALS.ratingName,
+      rankRole: (normalized && normalized.rank && normalized.rank.role != null) ? normalized.rank.role : null,
+      rankSize: (normalized && normalized.rank && normalized.rank.size != null) ? normalized.rank.size : null,
+    };
+
+    const payload = {
+      at: new Date().toISOString(),
       roleid: ROLEID || null,
       name,
       avatarUrl: p.avatarUrl || '',
       avatarFile,
       fetchedAt: new Date().toISOString(),
-      raw: j.data || j,
-    }, null, 1));
-    console.log('  玩家：' + name + (avatarFile ? '（含头像）' : ''));
+      // 服务器口径（对账用；字段名照主控给的口径）
+      rating: SERVER_TOTALS.jubility,
+      songNum: SERVER_TOTALS.songNum,
+      lv: SERVER_TOTALS.lv,
+      ratingName: SERVER_TOTALS.ratingName,
+      nickName: SERVER_TOTALS.nickName || name,
+      raw,                 // player_info 整份响应（lib/player-profile.mjs 会自己剥 raw/data）
+      extras,              // { rankRole: {at,ok,data}, musicMap: {at,ok,data} }
+    };
+    if (normalized) payload.normalized = normalized;
+    fs.writeFileSync(PLAYER, JSON.stringify(payload, null, 1));
+
+    const ps = PLAYER_STATS;
+    console.log('  玩家：' + name + (avatarFile ? '（含头像）' : '') +
+      (ps.lv != null ? ' · Lv ' + ps.lv : '') +
+      (ps.exp != null && ps.expMax != null ? '（' + ps.exp + '/' + ps.expMax + '）' : ''));
+    console.log('  服务器 jubility：' + (SERVER_TOTALS.jubility == null ? '（接口没给）' : SERVER_TOTALS.jubility) +
+      (ps.ratingName ? ' ' + ps.ratingName : '') +
+      (ps.jubilityRank != null ? '，rank ' + ps.jubilityRank : '') +
+      ' / 曲库 ' + (ps.songs == null ? '?' : ps.songs) + ' 首' +
+      (ps.achieves != null ? ' / 成就 ' + ps.achieves : '') +
+      (ps.badges != null ? ' / 徽章 ' + ps.badges : ''));
+    if (ps.rankRole != null) console.log('  综合排名：#' + ps.rankRole + (ps.rankSize ? ' / ' + ps.rankSize : ''));
+    const routes = normalized && normalized.unlockMap && Array.isArray(normalized.unlockMap.routes)
+      ? normalized.unlockMap.routes : [];
+    if (routes.length) console.log('  解禁跑图：' + routes.map((r) => r.name + ' ' + r.cur + '/' + r.max).join('  '));
     PLAYER_PROFILE = { name, avatarFile };
-    emit('player', { name, hasAvatar: !!avatarFile });
+    emit('player', {
+      name, hasAvatar: !!avatarFile, jubility: SERVER_TOTALS.jubility, songNum: ps.songs,
+      lv: ps.lv, exp: ps.exp, expMax: ps.expMax, jubilityRank: ps.jubilityRank,
+      achieves: ps.achieves, badges: ps.badges, rankRole: ps.rankRole, rankSize: ps.rankSize,
+    });
     return PLAYER_PROFILE;
   } catch (e) {
     console.log('  !! 玩家资料没取到：' + e.message);
+    SERVER_TOTALS = { jubility: null, songNum: null, lv: null, ratingName: '', nickName: '', rank: null, at: null };
+    PLAYER_STATS = {
+      name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家', lv: null, exp: null, expMax: null,
+      jubilityRank: null, songs: null, achieves: null, badges: null, rating: null,
+      ratingName: '', rankRole: null, rankSize: null,
+    };
     try {
       fs.writeFileSync(PLAYER, JSON.stringify({
+        at: new Date().toISOString(),
         roleid: ROLEID || null,
         name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家',
         avatarUrl: '',
         avatarFile: '',
         fetchedAt: new Date().toISOString(),
+        rating: null,
+        songNum: null,
+        lv: null,
+        ratingName: '',
+        nickName: '',
+        raw: null,
+        extras: {},
         error: e.message,
       }, null, 1));
     } catch {}
@@ -796,114 +1041,474 @@ async function fetchPlayer() {
   return PLAYER_PROFILE;
 }
 
-function monthRange() {
-  const out = [];
+// ---------- v1.2 参数解析 / 数据源 ----------
+
+// --concurrency：0/没给 → 默认 50；超过硬上限就按上限跑（50 起，限流时自适应降半）
+function resolveConcurrency(v) {
+  const n = Number(v) || 0;
+  if (n <= 0) return DEFAULT_CONCURRENCY;
+  if (n > HARD_MAX_CONCURRENCY) {
+    console.log('  !! --concurrency 最大 ' + HARD_MAX_CONCURRENCY + '，这次按 ' + HARD_MAX_CONCURRENCY + ' 跑');
+    return HARD_MAX_CONCURRENCY;
+  }
+  return Math.max(1, Math.floor(n));
+}
+
+// --since YYYYMM：只抓这个月及以后（配合增量合并，旧记录不会被丢掉）
+function resolveMonths(since) {
   const now = new Date();
-  const end = now.getFullYear() * 100 + now.getMonth() + 1;
-  let y = 2025, m = 11;
-  while (true) {
-    const v = y * 100 + m;
-    out.push(String(v));
-    if (v >= end) break;
-    m++; if (m > 12) { m = 1; y++; }
+  const to = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0');
+  if (!since) return MONTHS(FIRST_MONTH, now);
+  const m = String(since).match(/^(\d{4})(\d{2})$/);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) throw new Error('--since 要写成 YYYYMM，例如 --since 202601');
+  const from = String(since);
+  if (from > to) throw new Error('--since ' + from + ' 比当前月份 ' + to + ' 还晚，没东西可抓');
+  return MONTHS(from, now);
+}
+
+// 权威分类：先找项目 data/（capture.mjs 的落点），再找 GUI 状态目录。文件不存在/坏 JSON 都当没有。
+async function loadSongTags() {
+  const cands = [];
+  if (process.env.YYJ_SONG_TAGS) cands.push(process.env.YYJ_SONG_TAGS);
+  cands.push(path.join(HERE, 'data', 'song-tags.json'), path.join(STATE_DIR, 'song-tags.json'));
+  for (const file of cands) {
+    if (!fs.existsSync(file)) continue;
+    let tags = null;
+    // lib/song-tags.mjs 会规整各种写法和别名；模块不在就退回裸 JSON.parse
+    try {
+      const mod = await import('./lib/song-tags.mjs');
+      tags = mod.loadTags(file);
+    } catch { tags = null; }
+    if (!tags) tags = store.readJson(file, null);
+    if (tags && typeof tags === 'object') {
+      const items = tags.items && typeof tags.items === 'object' ? tags.items : tags;
+      return { file, tags, count: Object.keys(items).length };
+    }
+  }
+  return { file: null, tags: null, count: 0, candidates: cands };
+}
+
+// 合并后的 song-tags.json 往哪写：已存在的那个文件 > YYJ_SONG_TAGS > 项目 data/
+function tagsWriteTarget(tagsInfo) {
+  if (tagsInfo && tagsInfo.file && fs.existsSync(tagsInfo.file)) return tagsInfo.file;
+  if (process.env.YYJ_SONG_TAGS) return process.env.YYJ_SONG_TAGS;
+  return path.join(HERE, 'data', 'song-tags.json');
+}
+
+// tags 里每一条的 by 字段 → 来源分布（tagsFrom: {api: 60}）
+function tagsProvenance(tags) {
+  const items = tags && typeof tags === 'object'
+    ? (tags.items && typeof tags.items === 'object' ? tags.items : tags)
+    : null;
+  const out = {};
+  if (!items) return out;
+  for (const v of Object.values(items)) {
+    const by = typeof v === 'string' ? '' : String((v && v.by) || '');
+    const key = /^api/i.test(by) ? 'api'
+      : (/^user-tab/i.test(by) ? 'user-tab' : (by === 'heuristic' ? 'heuristic' : (by ? 'other' : 'unknown')));
+    out[key] = (out[key] || 0) + 1;
   }
   return out;
 }
 
-async function crawl() {
-  const all = [];
-  const months = monthRange();
-  let seen = 0;
-  emit('crawl-start', { months: months.length });
-  for (let mi = 0; mi < months.length; mi++) {
-    const yymm = months[mi];
-    let page = 1, total = 0, got = 0;
-    for (;;) {
-      let j = await api('play_record_list', { page, page_size: 100, type: TYPE, yymm });
-      // 「请求太快了」是限流，退避重来；其它错误才算这一月失败
-      for (let r = 0; !j.ok && /快/.test(String(j.message || '')) && r < 6; r++) {
-        await sleep(700 + r * 500);
-        j = await api('play_record_list', { page, page_size: 100, type: TYPE, yymm });
-      }
-      if (!j.ok) { console.log(yymm, 'ERR', j.message); break; }
-      total = j.data.total_count || 0;
-      const list = j.data.list || [];
-      all.push(...list);
-      got += list.length;
-      if (got >= total || !list.length) break;
-      page++;
-      if (page > 30) break;
-      await sleep(80);
-    }
-    if (got !== total) console.log(yymm, '记录', got, '应', total);
-    seen += got;
-    emit('crawl', { month: yymm, index: mi + 1, months: months.length, records: got, total, cumulative: seen });
-    await sleep(80);
+// ---------- rating_info：服务器算的 60 张榜 + TOTAL jubility（分类的唯一权威来源） ----------
+// 不需要 MITM，普通 api() 就能拿。失败只 warn —— 分类退回启发式，主流程照跑。
+async function fetchRatingInfo(tagsInfo, meta) {
+  const at = new Date().toISOString();
+  const out = {
+    ok: false, at: null, serverTotal: null, ratingName: '', ratingLv: null, nextRatingValue: null,
+    common: 0, pick: 0, tagsFile: '', tagCount: 0, tags: null, error: '',
+  };
+  let j;
+  try { j = await api('rating_info', {}, 3); }
+  catch (e) {
+    out.error = (e && e.message) || String(e);
+    console.log('  !! rating_info 没取到（' + out.error + '），分类只能用启发式');
+    return out;
   }
-  return all;
-}
+  if (!j || j.ok === false) {
+    out.error = String((j && j.message) || 'rating_info 返回失败');
+    console.log('  !! rating_info 返回失败（' + out.error + '），分类只能用启发式');
+    return out;
+  }
+  const d = (j.data && typeof j.data === 'object') ? j.data : {};
+  const listCommon = Array.isArray(d.list_common) ? d.list_common : [];
+  const listPick = Array.isArray(d.list_pickup) ? d.list_pickup : [];
+  const numOr = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
+  out.ok = true;
+  out.at = at;
+  out.common = listCommon.length;
+  out.pick = listPick.length;
+  out.serverTotal = numOr(d.rating_value);
+  out.ratingName = typeof d.rating_name === 'string' ? d.rating_name : '';
+  out.ratingLv = numOr(d.rating_lv);
+  out.nextRatingValue = numOr(d.next_rating_value);
 
-async function details(records) {
-  const out = new Array(records.length);
-  let i = 0, done = 0;
-  emit('details-start', { total: records.length });
-  const worker = async () => {
-    while (i < records.length) {
-      const idx = i++;
-      const r = records[idx];
-      let got = null;
-      for (let t = 0; t < 4 && !got; t++) {
-        let j;
-        try { j = await api('play_record_detail', { id: r.id, playTime: r.playTime }, 4); }
-        catch { await sleep(400); continue; }
-        const md = j && j.data && j.data.musicDetail;
-        const ss = md && md.song_score;
-        if (ss && ss.rating != null) {
-          dumpDetailOnce(md, ss);
-          rawDump(r, md);
-          got = pickDetail(md, ss);
-        }
-        else await sleep(250);
-      }
-      out[idx] = got ? Object.assign({}, r, got) : Object.assign({}, r, { err: 'nodetail' });
-      done++;
-      if (done % 100 === 0) console.log('详情', done, '/', records.length);
-      if (done % 10 === 0 || done === records.length) emit('details', { done, total: records.length });
-      await sleep(55);
+  // 1) 原始响应落盘（以后想换口径/加指标，直接重算，不用再抓）
+  try {
+    store.atomicWriteJson(RATING_INFO, { at, roleid: ROLEID || null, ok: true, data: d }, 1);
+    console.log('  服务器榜单已存：' + rel(RATING_INFO) + '（common ' + out.common + ' / pickup ' + out.pick + '）');
+  } catch (e) { console.log('  !! rating-info.json 没写进去：' + e.message); }
+
+  // 2) 合并进 data/song-tags.json（保持 capture.mjs 写的形状，字段名不改）
+  const target = tagsWriteTarget(tagsInfo);
+  const existing = (tagsInfo && tagsInfo.tags && typeof tagsInfo.tags === 'object') ? tagsInfo.tags : {};
+  const items = Object.assign({}, (existing.items && typeof existing.items === 'object') ? existing.items : {});
+  const bySid = new Map();
+  const addPool = (arr, scope) => {
+    for (const it of arr) {
+      if (!it || typeof it !== 'object') continue;
+      const sid = String(it.songId ?? it.sid ?? it.id ?? '');
+      if (!sid) continue;
+      const diff = Number(it.diff) || 0;
+      const cur = bySid.get(sid) || { pools: new Map(), title: '', pic: '' };
+      if (!cur.pools.has(diff)) cur.pools.set(diff, scope);
+      if (!cur.title && typeof it.name === 'string') cur.title = it.name;
+      if (!cur.pic && typeof it.pic === 'string') cur.pic = it.pic;
+      bySid.set(sid, cur);
     }
   };
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  addPool(listCommon, 'common');
+  addPool(listPick, 'pick');
+
+  let crossPool = 0;
+  for (const [sid, info] of bySid) {
+    const pools = [...info.pools.values()];
+    const uniq = [...new Set(pools)];
+    const songMeta = meta[sid] || {};
+    const item = {
+      scope: uniq[0],
+      by: 'api:rating_info',
+      title: info.title || songMeta.title || '',
+      pic: info.pic || songMeta.pic || '',
+      gen: songMeta.gen || '',
+      at,
+    };
+    if (uniq.length > 1) {
+      // 同一首歌两个池（不同难度）：写难度级覆盖，整首默认值取多数（打平算 common）
+      const charts = {};
+      for (const [diff, s] of info.pools) if (diff) charts[String(diff)] = s;
+      if (Object.keys(charts).length) item.charts = charts;
+      const pickN = pools.filter((s) => s === 'pick').length;
+      item.scope = pickN > pools.length - pickN ? 'pick' : 'common';
+      crossPool++;
+    }
+    items[sid] = item;
+  }
+  const merged = Object.assign({}, existing, {
+    generatedAt: at,
+    source: existing.source || 'capture',
+    serverTotal: out.serverTotal != null ? out.serverTotal : (existing.serverTotal ?? null),
+    items,
+  });
+  try {
+    store.atomicWriteJson(target, merged);
+    out.tagsFile = target;
+    out.tagCount = Object.keys(items).length;
+    out.tags = merged;
+    console.log('  分类标签已合并：' + out.tagCount + ' 张（本次 api ' + (out.common + out.pick) + ' 条' +
+      (crossPool ? '，跨池 ' + crossPool + ' 首' : '') + '）→ ' + rel(target));
+  } catch (e) {
+    out.error = 'song-tags.json 写入失败：' + e.message;
+    console.log('  !! ' + out.error);
+  }
   return out;
 }
 
-// 详情在并发下会成片回 nodetail（服务端像是有个短时黑名单），串行重试能把绝大多数补回来，
-// 所以失败不是丢掉，而是降速再来一遍，最多三轮。
-async function repair(list) {
-  for (let round = 1; round <= 3; round++) {
-    const bad = list.filter((r) => r.err);
-    if (!bad.length) return list;
-    console.log('补抓第', round, '轮，剩', bad.length);
-    emit('repair', { round, remaining: bad.length });
-    for (const r of bad) {
-      for (let t = 0; t < 3; t++) {
-        let j;
-        try { j = await api('play_record_detail', { id: r.id, playTime: r.playTime }, 4); }
-        catch { await sleep(500); continue; }
-        const md = j && j.data && j.data.musicDetail;
-        const ss = md && md.song_score;
-        if (ss && ss.rating != null) {
-          dumpDetailOnce(md, ss);
-          rawDump(r, md);
-          Object.assign(r, pickDetail(md, ss));
-          delete r.err;
-          break;
-        }
-        await sleep(400);
+// data/logs 概况（--doctor 用）
+function logsStats(dir) {
+  const out = { dir, exists: fs.existsSync(dir), runs: 0, bytes: 0, latest: null };
+  try {
+    const names = fs.readdirSync(dir).sort();
+    for (const n of names) {
+      const p = path.join(dir, n);
+      let st;
+      try { st = fs.statSync(p); } catch { continue; }
+      out.bytes += st.size;
+      if (/^fetch-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.ndjson$/.test(n)) {
+        out.runs++;
+        if (!out.latest || st.mtime > out.latest.mtime) out.latest = { name: n, mtime: st.mtime };
       }
-      await sleep(100);
+    }
+  } catch { /* 没有就是没有 */ }
+  return out;
+}
+
+// ---------- rank_grade：9 档评级（图标 + 分数区间），给 lib/grade-icons.mjs 用 ----------
+// data 是**数组**（不是对象）：[{id,name:'exc',pic,rate_lv:9,score_min,score_max}, …]
+// 顺手把 9 张评级图标下到 data/grades/（已有会跳过；--no-covers 时连图标也跳过）。
+async function fetchGradeTable(opts) {
+  const out = { ok: false, at: new Date().toISOString(), count: 0, icons: null, error: '' };
+  let j;
+  try { j = await api('rank_grade', {}, 1); }
+  catch (e) {
+    out.error = (e && e.message) || String(e);
+    console.log('  (rank_grade 没取到，跳过评级表)');
+    return out;
+  }
+  if (!j || j.ok === false) {
+    out.error = String((j && j.message) || 'rank_grade 返回失败');
+    console.log('  (rank_grade 返回失败，跳过评级表：' + out.error + '）');
+    return out;
+  }
+  const list = Array.isArray(j.data) ? j.data
+    : (j.data && Array.isArray(j.data.list) ? j.data.list
+      : (j.data && Array.isArray(j.data.grades) ? j.data.grades : []));
+  if (!list.length) { out.error = 'rank_grade 没有数据'; return out; }
+  out.ok = true;
+  out.count = list.length;
+  out.at = new Date().toISOString();
+  try {
+    store.atomicWriteJson(GRADE_TABLE, { grades: list, at: out.at }, 1);
+    console.log('  评级表已存：' + rel(GRADE_TABLE) + '（' + list.length + ' 档）');
+  } catch (e) {
+    out.error = 'grade-table.json 写入失败：' + e.message;
+    console.log('  !! ' + out.error);
+  }
+  if (opts && opts.noCovers) {
+    console.log('  已按 --no-covers 跳过评级图标下载');
+    return out;
+  }
+  try {
+    const mod = await import('./lib/grade-icons.mjs');
+    if (typeof mod.syncGradeIcons === 'function') {
+      out.icons = await mod.syncGradeIcons({ root: HERE });
+      console.log('  评级图标：新下 ' + (out.icons.ok || 0) + ' / 已有 ' + (out.icons.skipped || 0) + ' / 失败 ' + (out.icons.failed || 0));
+    }
+  } catch (e) {
+    console.log('  (评级图标没同步成：' + e.message + '，不影响抓取)');
+  }
+  return out;
+}
+
+// ---------- music_map：解禁跑图 5 条路线 → data/unlock-map.json + data/maps/*.png ----------
+// 数据在 fetchPlayer 里已经拿到（extras.musicMap），这里只落盘 + 同步图标，不再发请求。
+async function saveUnlockMap(opts) {
+  const out = { ok: false, at: new Date().toISOString(), count: 0, routes: [], icons: null, error: '' };
+  const mm = PLAYER_EXTRAS && PLAYER_EXTRAS.musicMap;
+  if (!mm || !mm.data) { out.error = 'music_map 没取到'; return out; }
+  const d = mm.data;
+  const list = Array.isArray(d.list) ? d.list : [];
+  if (!list.length) { out.error = 'music_map 没有 list'; return out; }
+  out.ok = true;
+  out.count = list.length;
+  out.routes = list.map((r) => ({
+    id: r && r.id, name: String((r && r.name) || ''),
+    cur: Number(r && r.curProg) || 0, max: Number(r && r.maxProg) || 0,
+  }));
+  try {
+    store.atomicWriteJson(UNLOCK_MAP, { mapId: d.mapId ?? null, list, at: out.at }, 1);
+    console.log('  解禁跑图已存：' + rel(UNLOCK_MAP) + '（' + list.length + ' 条路线）');
+  } catch (e) {
+    out.error = 'unlock-map.json 写入失败：' + e.message;
+    console.log('  !! ' + out.error);
+  }
+  if (opts && opts.noCovers) {
+    console.log('  已按 --no-covers 跳过解禁图标下载');
+    return out;
+  }
+  try {
+    const mod = await import('./lib/unlock-map.mjs');
+    if (typeof mod.syncMapIcons === 'function') {
+      out.icons = await mod.syncMapIcons({ root: HERE });
+      console.log('  解禁图标：新下 ' + (out.icons.ok || 0) + ' / 已有 ' + (out.icons.skipped || 0) + ' / 失败 ' + (out.icons.failed || 0));
+    }
+  } catch (e) {
+    console.log('  (解禁图标没同步成：' + e.message + '，不影响抓取)');
+  }
+  return out;
+}
+
+// ---------- --library：一次性把曲库补全到 data/songs-meta.auto.json ----------
+// 默认关闭（要打几十次请求）。只读不改 data/songs-meta.json：产物是 songs-meta.auto.json，
+// fetch 之后会拿它**补 songs-meta 缺的曲目**（只补空，不覆盖已有条目）。
+// 口径按主控给的：filter_cfg 的 version_list 分组（filterType=2 + version），music_info 按 diff×page 翻页。
+function genOfSid(sid) {
+  const s = String(sid);
+  if (s.startsWith('99')) return '音乐魔方';
+  if (s.startsWith('11')) return 'Ave.';
+  return 'jubeat';
+}
+
+async function fetchLibrary() {
+  const out = { ok: false, at: new Date().toISOString(), songs: 0, versions: 0, requests: 0, error: '', file: AUTO_META };
+  // 1) 版本列表（拿不到就按号段兜底 gen）
+  let versions = [];
+  try {
+    const j = await api('filter_cfg', {}, 2);
+    const list = (j && j.ok !== false && j.data && Array.isArray(j.data.version_list)) ? j.data.version_list : [];
+    versions = list.filter((v) => v && v.id != null).map((v) => ({ id: v.id, name: String(v.name || '') }));
+    if (versions.length) console.log('  曲库版本：' + versions.map((v) => v.name).join('、'));
+  } catch (e) {
+    console.log('  (filter_cfg 没取到，gen 按号段兜底：' + e.message + ')');
+  }
+  out.versions = versions.length;
+
+  // 2) version × diff × page 扫 music_info
+  const songs = new Map();
+  const pageSize = 10;      // 实测小程序就是 10；50 会被服务端回「走丢了」
+  const maxPages = 30;
+  const groups = versions.length ? versions.map((v) => ({ version: v.id, gen: v.name })) : [{ version: null, gen: '' }];
+  outer:
+  for (const g of groups) {
+    for (const diff of [1, 2, 3]) {
+      for (let page = 1; page <= maxPages; page++) {
+        // 参数形状照截包抄：isHard/isCol 必须带上，filterType=2 才吃 version
+        const payload = { isHard: 0, isCol: 0, diff, page, page_size: pageSize, filterType: g.version != null ? 2 : 0 };
+        if (g.version != null) payload.version = g.version;
+        let j;
+        try { j = await api('music_info', payload, 2); } catch (e) { out.error = (e && e.message) || String(e); break outer; }
+        out.requests++;
+        await sleep(150);        // 曲库也走限速节奏，别把服务端打急
+        if (!j || j.ok === false) { if (!out.error) out.error = String((j && j.message) || 'music_info 返回失败'); break outer; }
+        const d = j.data || {};
+        const list = Array.isArray(d.list) ? d.list : [];
+        for (const it of list) {
+          if (!it || typeof it !== 'object') continue;
+          const sid = String(it.songId ?? it.sid ?? '');
+          if (!sid) continue;
+          const cur = songs.get(sid) || { title: '', artist: '', pic: '', gen: g.gen || '', diffs: [], lv: {}, isPlay: false, isCol: false };
+          if (!cur.title && typeof it.name === 'string') cur.title = it.name;
+          if (!cur.artist && typeof it.artist === 'string') cur.artist = it.artist;
+          if (!cur.pic && typeof it.pic === 'string') cur.pic = it.pic;
+          if (!cur.gen && g.gen) cur.gen = g.gen;
+          const dd = Number(it.diff) || diff;
+          if (!cur.diffs.includes(dd)) cur.diffs.push(dd);
+          // levelList 实测形如 [0,30,80,91] —— 看起来是「定数×10」，除以 10 才是 3.0/8.0/9.1
+          const rawLv = Array.isArray(it.levelList) ? it.levelList[dd] : null;
+          const lv = Number(rawLv) > 10 ? Number(rawLv) / 10 : (Number(rawLv) || Number(it.lv));
+          if (Number.isFinite(lv) && lv > 0) cur.lv[String(dd)] = Math.round(lv * 10) / 10;
+          if (it.isPlay) cur.isPlay = true;
+          if (it.isCol) cur.isCol = true;
+          songs.set(sid, cur);
+        }
+        const totalPages = Number(d.total_page) || 0;
+        if (!list.length || list.length < pageSize || (totalPages && page >= totalPages)) break;
+      }
     }
   }
-  return list;
+
+  // 3) 落盘（原子写，只读不改原 songs-meta.json）
+  const items = {};
+  for (const [sid, v] of songs) {
+    items[sid] = Object.assign({}, v, { gen: v.gen || genOfSid(sid) });
+    v.diffs.sort();
+  }
+  out.songs = Object.keys(items).length;
+  out.ok = out.songs > 0;
+  try {
+    store.atomicWriteJson(AUTO_META, {
+      at: out.at, source: 'api:music_info', versions, count: out.songs, requests: out.requests, items,
+    }, 1);
+    console.log('  曲库已写入 ' + rel(AUTO_META) + '：' + out.songs + ' 首 / ' + out.requests + ' 次请求' +
+      (out.error ? '（中途出错：' + out.error + '）' : ''));
+    emit('cache', { msg: 'library ' + out.songs + ' 首 → ' + rel(AUTO_META) });
+  } catch (e) {
+    out.error = 'songs-meta.auto.json 写入失败：' + e.message;
+    console.log('  !! ' + out.error);
+  }
+  return out;
+}
+
+// songs-meta.json + songs-meta.auto.json（auto 只补缺的曲目，不覆盖已有的）
+function loadSongsMeta() {
+  let base = {};
+  try { base = JSON.parse(fs.readFileSync(SONGS, 'utf8')); } catch { base = {}; }
+  const auto = store.readJson(AUTO_META, null);
+  if (!auto || !auto.items || typeof auto.items !== 'object') return base;
+  let filled = 0;
+  for (const [sid, v] of Object.entries(auto.items)) {
+    if (base[sid] || !v) continue;
+    base[sid] = { title: v.title || '', artist: v.artist || '', gen: v.gen || '', unlock: '' };
+    filled++;
+  }
+  if (filled) console.log('  曲库补全：songs-meta.auto.json 补了 ' + filled + ' 首缺的曲目');
+  return base;
+}
+
+// ---------- 曲绘同步（需求 2 + 7，契约 §2.3） ----------
+// lib/covers.mjs 由另一个代理在写：模块还没落地、或者 syncCovers 抛错，都只跳过封面，
+// 绝不能让主流程挂掉（游玩数据比封面重要）。
+async function runCovers({ recs, meta, opts }) {
+  const skip = (reason, msg) => {
+    console.log('  ' + msg);
+    emit('cover-skip', { reason });
+    return null;
+  };
+  if (opts.noCovers) return skip('no-covers', '已按 --no-covers 跳过曲绘同步');
+  let mod;
+  try {
+    mod = await import('./lib/covers.mjs');
+  } catch (e) {
+    return skip('no-module', '曲绘模块不可用（lib/covers.mjs：' + (e && e.message) + '），跳过封面');
+  }
+  if (!mod || typeof mod.syncCovers !== 'function') {
+    return skip('no-module', '曲绘模块没有 syncCovers()，跳过封面');
+  }
+
+  const pics = {};
+  const sids = [];
+  const seen = new Set();
+  for (const r of recs || []) {
+    const sid = String((r && (r.sid ?? r.songId)) ?? '');
+    if (!sid || seen.has(sid)) continue;
+    seen.add(sid);
+    sids.push(sid);
+    const pic = (r && r.pic) || (meta[sid] && meta[sid].pic) || '';
+    if (pic) pics[sid] = pic;
+  }
+  // 曲库清单（--library 的产物）：把「定数 ≥10 但还没玩过」的曲子也纳入封面同步，
+  // 报告的「定数一览」才能给未游玩谱面显示封面（其余曲目不下，省流量）。
+  let extra = 0;
+  try {
+    const auto = store.readJson(AUTO_META, null);
+    for (const [sid, v] of Object.entries((auto && auto.items) || {})) {
+      if (!sid || seen.has(sid) || !v) continue;
+      const lvMax = Math.max(0, ...Object.values(v.lv || {}).map(Number).filter(Number.isFinite));
+      if (!(lvMax >= 10)) continue;
+      seen.add(sid);
+      sids.push(sid);
+      extra++;
+      if (v.pic) pics[sid] = v.pic;
+    }
+    if (extra) console.log('  曲库清单里定数 ≥10 的 ' + extra + ' 首也一起补封面');
+  } catch { /* 没有曲库清单就算了 */ }
+
+  if (!sids.length) return skip('no-songs', '没有曲目需要同步封面');
+
+  emit('phase', { name: 'covers' });
+  emit('cover', { phase: 'start', total: sids.length, concurrency: COVER_CONCURRENCY });
+  console.log('  同步曲绘：' + sids.length + ' 首（有地址 ' + Object.keys(pics).length + ' 首，并发 ' + COVER_CONCURRENCY + '）');
+  try {
+    const res = await mod.syncCovers({
+      pics: Object.keys(pics).length ? pics : null,
+      sids,
+      meta,
+      concurrency: COVER_CONCURRENCY,
+      log: (s) => { console.log('  ' + s); if (LOG) LOG.text(s); },
+      onProgress: (p) => {
+        const done = Number(p && p.done) || 0;
+        const total = Number(p && p.total) || sids.length;
+        if (done % 20 === 0 || done === total) {
+          emit('cover', { phase: 'progress', done, total, ok: Number(p && p.ok) || 0, failed: Number(p && p.failed) || 0, skipped: Number(p && p.skipped) || 0 });
+        }
+        if (LOG) LOG.ttyBar('曲绘 ' + done + '/' + total + '  ok ' + (Number(p && p.ok) || 0) + '  失败 ' + (Number(p && p.failed) || 0));
+      },
+    });
+    if (LOG) LOG.ttyBarDone();
+    const sum = {
+      ok: Number(res && res.ok) || 0,
+      failed: Number(res && res.failed) || 0,
+      skipped: Number(res && res.skipped) || 0,
+      thumbs: Number(res && res.thumbs) || 0,
+    };
+    emit('cover', { phase: 'done', ...sum });
+    console.log('  曲绘：ok ' + sum.ok + ' / 失败 ' + sum.failed + ' / 跳过 ' + sum.skipped + '，缩略图 ' + sum.thumbs + ' 张');
+    return sum;
+  } catch (e) {
+    if (LOG) LOG.ttyBarDone();
+    return skip('error', '曲绘同步失败（' + (e && e.message) + '），不影响游玩数据');
+  }
 }
 
 // 同一时刻只允许一个实例：两个实例会抢 8899 和 PAC 端口，抓出来的东西互相踩
@@ -936,15 +1541,55 @@ async function main() {
   }
   if (opts.caUninstall) { console.log(makeCA().uninstall()); return; }
   if (opts.proxyMode && !/^(pac|http)$/.test(opts.proxyMode)) throw new Error('--proxy 只认 pac 或 http');
+  // v1.2 参数先校验：别等截完 token 才告诉人参数写错了
+  const concurrency = resolveConcurrency(opts.concurrency);
+  const months = resolveMonths(opts.since);
   if (opts.token) session = { token: opts.token };
   // 只做证书自检，不抓数据（排查用）
   if (opts.caOnly) { ensureRootCA(opts.noCa); console.log('证书检查通过'); return; }
 
   activeOpts = opts;
   fs.mkdirSync(STATE_DIR, { recursive: true });
+  // 运行日志（需求 6）：data/logs/fetch-<ts>.ndjson（机器读）+ fetch.log（人读，追加）
+  LOG = store.createLogger({ dir: LOGS_DIR });
+  const startedAt = Date.now();
+  emit('start', {
+    platform: process.platform, arch: process.arch, node: process.versions.node,
+    concurrency, months: months.length, fresh: !!opts.fresh, covers: !opts.noCovers,
+  });
+
+  const meta = loadSongsMeta();
+
+  // ---- 只跑封面（--covers-only）：不需要 token / 代理 / 证书 ----
+  if (opts.coversOnly) {
+    console.log('  只跑曲绘同步（--covers-only），不抓游玩数据');
+    const oldRecs = store.readJson(RECORDS, []);
+    const oldMeta = store.readJson(META, null) || {};
+    if (!Array.isArray(oldRecs) || !oldRecs.length) throw new Error('还没有 data/records.json，先正常跑一次抓取再 --covers-only');
+    const covers = await runCovers({ recs: oldRecs, meta, opts });
+    if (covers) {
+      try {
+        const at = new Date().toISOString();
+        store.atomicWriteJson(META, Object.assign({}, oldMeta, {
+          covers: { ok: covers.ok, failed: covers.failed, at },
+          coversAt: at,
+          durationMs: Date.now() - startedAt,
+        }), 1);
+      } catch (e) { console.log('  !! fetch-meta.json 没写进去：' + e.message); }
+    }
+    emit('done', {
+      records: oldMeta.records ?? oldRecs.length, charts: oldMeta.charts ?? 0, days: oldMeta.days ?? 0,
+      detailFailed: oldMeta.detailFailed ?? 0, tokenRecoveries: 0, roleid: oldMeta.roleid || null, covers,
+    });
+    logSection('done');
+    return;
+  }
+
   takeLock();
-  emit('start', { platform: process.platform, arch: process.arch, node: process.versions.node });
   console.log('  平台：' + describePlatform());
+  console.log('  限速：' + (opts.rate || 7) + ' 次/秒（实测服务端约 7-8/s 上限，撞到限流会自动再降）');
+  console.log('  并发：' + concurrency + '；月份 ' + months[0] + ' ~ ' + months[months.length - 1] + '（' + months.length + ' 个）' +
+    (opts.fresh ? '；--fresh 不读缓存' : '') + (opts.noCovers ? '；--no-covers' : ''));
   UPSTREAM = opts.upstream === undefined ? await detectUpstream() : opts.upstream;
   console.log('  上游代理：' + (UPSTREAM || '直连（没探到本机代理，其余流量直接出）'));
   ensureRootCA(opts.noCa);
@@ -973,36 +1618,119 @@ async function main() {
   emit('phase', { name: 'player' });
   await fetchPlayer();
 
+  // ---- 评级表 + 评级图标（rank_grade，1 次请求，失败跳过） ----
+  const gradeInfo = await fetchGradeTable(opts);
+  const unlockInfo = await saveUnlockMap(opts);
+
+  // ---- 权威分类 + 服务器 TOTAL jubility：rating_info（普通 api，不需要 MITM） ----
+  const tagsBefore = await loadSongTags();
+  const ratingInfo = await fetchRatingInfo(tagsBefore, meta);
+  const tagsInfo = (ratingInfo.ok && ratingInfo.tags)
+    ? { file: ratingInfo.tagsFile, tags: ratingInfo.tags, count: ratingInfo.tagCount }
+    : tagsBefore;
+  // 服务器自己算的 TOTAL jubility 以 rating_info.rating_value 为准
+  if (PLAYER_STATS) {
+    if (ratingInfo.serverTotal != null) PLAYER_STATS.rating = ratingInfo.serverTotal;
+    if (ratingInfo.ratingName) PLAYER_STATS.ratingName = ratingInfo.ratingName;
+  }
+  if (ratingInfo.serverTotal != null) SERVER_TOTALS.jubility = ratingInfo.serverTotal;
+
+  // ---- scope：tag → 启发式 → common，按「被评估的那一天」算（scope 历史 / scopeNow 当前） ----
+  // 分类规则只认 lib/model.mjs（heuristicScope/scopeAt/scopeAtChart/scopeSrcAt），这里只调它
+  const scopeAt = makeScopeAt({ meta, tags: tagsInfo.tags });
+  const guessAt = makeScopeAt({ meta, tags: null });                 // 只算启发式那一支（不看 tag）
+  const nowTs = Math.floor(Date.now() / 1000);
+  console.log('  分类来源：' + (tagsInfo.tags
+    ? rel(tagsInfo.file || '') + '（' + tagsInfo.count + ' 张）'
+    : '没有 song-tags.json，只能用启发式猜（rating_info 通了就会自动生成）'));
+  emit('cache', {
+    msg: 'song-tags ' + (tagsInfo.tags ? tagsInfo.count + ' 张' : '无') +
+      '；rating_info ' + (ratingInfo.ok ? 'ok（common ' + ratingInfo.common + ' / pickup ' + ratingInfo.pick + '）' : '失败') +
+      '；详情缓存 ' + Object.keys(store.loadDetails(CACHE_DIR)).length + ' 条',
+  });
+
   emit('phase', { name: 'crawl' });
-  const raw = await crawl();
+  emit('crawl-start', { months: months.length });
+  const raw = await crawlRecords({
+    api,
+    months,
+    type: TYPE,
+    // 月度列表缓存：当月 10 分钟、历史月 24 小时（TTL 在 lib/store.mjs 里判）
+    cache: {
+      read: (yymm) => store.readList(CACHE_DIR, yymm, { fresh: opts.fresh }),
+      write: (yymm, data) => store.saveList(CACHE_DIR, yymm, data),
+    },
+    onProgress: (p) => {
+      emit('crawl', p);
+      if (!p.cached) console.log('  ' + p.month + '：' + p.records + ' / ' + (p.total || '?') + ' 条（累计 ' + p.cumulative + '）');
+    },
+    log: LOG,
+  });
   console.log('记录合计', raw.length);
   if (!raw.length) throw new Error('没抓到任何记录');
 
   emit('phase', { name: 'details', total: raw.length });
-  let detailed = await details(raw);
+  const cacheMap = store.loadDetails(CACHE_DIR);
+  const cacheTotal = Object.keys(cacheMap).length;
+  if (cacheTotal) console.log('  详情缓存：' + cacheTotal + ' 条' + (opts.fresh ? '（--fresh：这次不读缓存，抓完照写）' : ''));
+  emit('details-start', { total: raw.length, concurrency });
+  let detailed = await fetchDetails({
+    api,
+    records: raw,
+    concurrency,
+    rate: opts.rate || undefined,
+    fresh: opts.fresh,
+    cache: cacheMap,
+    sleepMs: opts.sleepMs,
+    log: LOG,
+    rawDump,
+    sample: sampleDump,
+    onProgress: (p) => {
+      emit('details', p);
+      if (p.done % 100 === 0 || p.done === p.total) console.log('详情', p.done, '/', p.total);
+      if (LOG) LOG.ttyBar(store.humanizeEvent('details', p));    // 非 TTY 不打（函数内部自己判）
+    },
+  });
+  if (LOG) LOG.ttyBarDone();
+  try {
+    const saved = store.saveDetails(CACHE_DIR, cacheMap);
+    console.log('  详情缓存已更新：' + saved.count + ' 条（' + fmtBytes(saved.bytes) + '）');
+  } catch (e) { console.log('  !! 详情缓存没写进去：' + e.message); }
+
   emit('phase', { name: 'repair' });
-  detailed = await repair(detailed);
+  detailed = await repairDetails({
+    api,
+    list: detailed,
+    rounds: 3,
+    cache: cacheMap,
+    log: LOG,
+    rawDump,
+    sample: sampleDump,
+    onProgress: (p) => { if (!p.done) emit('repair', { round: p.round, remaining: p.remaining }); },
+  });
+  try { store.saveDetails(CACHE_DIR, cacheMap); } catch { /* 缓存写不进去不影响主流程 */ }
   const bad = detailed.filter((r) => r.err);
   console.log('详情失败', bad.length, '过期次数', expired);
 
-  const meta = fs.existsSync(SONGS) ? JSON.parse(fs.readFileSync(SONGS, 'utf8')) : {};
-  const scopeOf = (sid, t) => {
-    const s = meta[sid] || {};
-    const g = s.gen || '';
-    const u = s.unlock || '';
-    if (g === '音乐魔方' || g === 'Ave.') return 'pick';
-    if (t < BOUND) return u.startsWith('解禁I ') ? 'pick' : 'common';
-    return u.startsWith('解禁II ') ? 'pick' : 'common';
-  };
   // rating 直接用服务端算好的值（musicDetail.song_score.rating），不在本地复算
   const recs = detailed.filter((r) => r.rating != null).map((r) => {
+    const sid = String(r.songId);
+    // 两个 scope：playTime → 历史口径（画曲线）；今天 → 当前口径（best60 / 对账）
+    const sc = scopeAt(sid, r.playTime, r.diff);
+    const scNow = scopeAt(sid, nowTs, r.diff);
+    const guess = guessAt(sid, r.playTime, r.diff);
     const out = {
-      t: r.playTime, sid: String(r.songId), d: r.diff, lv: r.lv, rate: r.musicRate,
+      // play_record 的唯一 id：增量合并按它去重（同一秒的多局靠它区分）
+      ...(r.id != null ? { id: r.id } : {}),
+      t: r.playTime, sid, d: r.diff, lv: r.lv, rate: r.musicRate,
       sc: r.score, g: r.grade, name: r.name, rating: r.rating, pic: r.pic || '',
       radar: r.radar || null, notes: r.notes, len: r.length,
-      title: (meta[String(r.songId)] || {}).title || r.name,
-      artist: (meta[String(r.songId)] || {}).artist || r.artist || '',
-      scope: scopeOf(String(r.songId), r.playTime),
+      title: (meta[sid] || {}).title || r.name,
+      artist: (meta[sid] || {}).artist || r.artist || '',
+      scope: sc.scope,              // 按该局游玩日算的历史口径
+      scopeNow: scNow.scope,        // 按今天算的当前口径（服务器口径）
+      scopeSrc: scNow.scopeSrc,     // 'tag' | 'guess' | 'default'（来源跟日期无关，两个 scope 同一个）
+      guessScope: guess.scope,      // 纯启发式口径（不看 tag），留给 model 的 scopeAudit 做对比
     };
     // 判定/模式数据按需带上：接口没给就不写字段，别留一堆 0 让人误会
     if (r.isHard === 1) out.hard = 1;
@@ -1020,48 +1748,108 @@ async function main() {
     return out;
   });
   recs.sort((a, b) => a.t - b.t);
-  emit('save', { records: recs.length, failed: bad.length });
-  fs.writeFileSync(RECORDS, JSON.stringify(recs));
-  const days = new Set(recs.map((r) => new Date(r.t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10)));
-  fs.writeFileSync(META, JSON.stringify({
+
+  // ---- 增量合并（需求 8）：旧快照一条不丢、本轮覆盖、按 t 排序，原子写 ----
+  const prev = store.readJson(RECORDS, []);
+  const mergedOut = store.mergeRecords(prev, recs);
+  const all = mergedOut.records;
+  const mergeInfo = mergedOut.merged;
+  emit('save', { records: all.length, failed: bad.length, merged: mergeInfo });
+  store.atomicWriteJson(RECORDS, all);
+  console.log('  合并：新增 ' + mergeInfo.added + ' / 更新 ' + mergeInfo.updated +
+    ' / 保留 ' + mergeInfo.kept + '（旧快照 ' + mergeInfo.prev + ' 条）');
+
+  // ---- 封面（需求 2 + 7）：模块不在/抛错都不影响主流程 ----
+  const covers = await runCovers({ recs: all, meta, opts });
+  if (LOG) LOG.ttyBarDone();
+
+  // ---- 曲库补全（--library，默认开；--no-library 关） ----
+  let library = null;
+  if (opts.library) {
+    emit('phase', { name: 'library' });
+    try { library = await fetchLibrary(); } catch (e) { console.log('  !! 曲库补全失败（' + e.message + '），不影响本次抓取'); }
+  }
+
+  // scopeSrc 分布（§3.4）：记录数 + 谱面数
+  const scopeSrcPlays = { tag: 0, guess: 0, default: 0 };
+  const chartSrc = new Map();
+  for (const r of all) {
+    scopeSrcPlays[r.scopeSrc] = (scopeSrcPlays[r.scopeSrc] || 0) + 1;
+    const k = r.sid + '_' + r.d;
+    if (!chartSrc.has(k)) chartSrc.set(k, r.scopeSrc || 'guess');
+  }
+  const scopeSrcCharts = { tag: 0, guess: 0, default: 0 };
+  for (const v of chartSrc.values()) scopeSrcCharts[v] = (scopeSrcCharts[v] || 0) + 1;
+
+  const days = new Set(all.map((r) => new Date(r.t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10)));
+  store.atomicWriteJson(META, {
     fetchedAt: new Date().toISOString(),
-    records: recs.length,
-    charts: new Set(recs.map((r) => r.sid + '_' + r.d)).size,
+    records: all.length,
+    charts: new Set(all.map((r) => r.sid + '_' + r.d)).size,
     days: days.size,
-    first: recs[0] ? new Date(recs[0].t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10) : null,
-    last: recs.length ? new Date(recs[recs.length - 1].t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10) : null,
+    first: all[0] ? new Date(all[0].t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10) : null,
+    last: all.length ? new Date(all[all.length - 1].t * 1000 + 8 * 3600 * 1000).toISOString().slice(0, 10) : null,
     detailFailed: bad.length,
     tokenRecoveries: expired,
     roleid: ROLEID || null,
     playerName: PLAYER_PROFILE ? PLAYER_PROFILE.name : '',
     playerAvatar: PLAYER_PROFILE ? PLAYER_PROFILE.avatarFile : '',
-    fcCount: recs.filter((r) => r.fc).length,
-    hasJudgments: recs.some((r) => r.jud),
-    hasDelay: recs.filter((r) => r.err != null).length,
-    hardPlays: recs.filter((r) => r.hard).length,
-    easyPlays: recs.filter((r) => r.easy).length,
-    fcPlays: recs.filter((r) => r.fc).length,
-    excPlays: recs.filter((r) => r.exc).length,
-    fastSum: recs.reduce((a, r) => a + (r.fast || 0), 0),
-    slowSum: recs.reduce((a, r) => a + (r.slow || 0), 0),
-  }, null, 1));
+    // 服务器口径的 TOTAL jubility / 曲库总数（player_info 的 data.rating / data.songNum）。
+    // 本地 best60 要和它对账：差得远说明分类口径或记录缺了。
+    jubilityServer: SERVER_TOTALS.jubility,
+    songNumServer: SERVER_TOTALS.songNum,
+    jubilityServerAt: ratingInfo.at || SERVER_TOTALS.at,
+    jubilityRank: PLAYER_STATS ? PLAYER_STATS.jubilityRank : null,
+    ratingName: PLAYER_STATS ? PLAYER_STATS.ratingName : '',
+    // 玩家概览（全网排名 / 拥有歌曲 / 成就 / 徽章 / 等级），给报告「综合能力图谱」用
+    player: PLAYER_STATS || null,
+    // tag 的来源分布（rating_info 合并 60 张 → {api: 60}）
+    tagsFrom: tagsProvenance(tagsInfo.tags),
+    library: library ? { songs: library.songs, versions: library.versions, requests: library.requests, at: library.at, file: rel(library.file) } : null,
+    fcCount: all.filter((r) => r.fc).length,
+    hasJudgments: all.some((r) => r.jud),
+    hasDelay: all.filter((r) => r.err != null).length,
+    hardPlays: all.filter((r) => r.hard).length,
+    easyPlays: all.filter((r) => r.easy).length,
+    fcPlays: all.filter((r) => r.fc).length,
+    excPlays: all.filter((r) => r.exc).length,
+    fastSum: all.reduce((a, r) => a + (r.fast || 0), 0),
+    slowSum: all.reduce((a, r) => a + (r.slow || 0), 0),
+    // ---- v1.2 新增（契约 §3.4） ----
+    scopeSrc: { plays: scopeSrcPlays, charts: scopeSrcCharts },
+    scopeTags: tagsInfo.tags ? { count: tagsInfo.count, file: rel(tagsInfo.file), generatedAt: tagsInfo.tags.generatedAt || null } : null,
+    concurrency,
+    cacheHits: detailed.stats ? detailed.stats.cache : 0,
+    covers: covers ? { ok: covers.ok, failed: covers.failed } : { ok: 0, failed: 0, skipped: true },
+    merged: mergeInfo,
+    months,
+    fresh: !!opts.fresh,
+    since: opts.since || null,
+    durationMs: Date.now() - startedAt,
+  }, 1);
   cleanup();
-  console.log('已写入', RECORDS, recs.length, '条；详情失败', bad.length);
+  console.log('已写入', RECORDS, all.length, '条；详情失败', bad.length);
   if (bad.length) console.log('详情失败的记录已跳过，可再跑一次补齐');
   emit('done', {
-    records: recs.length,
-    charts: new Set(recs.map((r) => r.sid + '_' + r.d)).size,
+    records: all.length,
+    charts: new Set(all.map((r) => r.sid + '_' + r.d)).size,
     days: days.size,
     detailFailed: bad.length,
     tokenRecoveries: expired,
     roleid: ROLEID || null,
+    cacheHits: detailed.stats ? detailed.stats.cache : 0,
+    merged: mergeInfo,
+    covers: covers ? { ok: covers.ok, failed: covers.failed } : null,
+    elapsedMs: Date.now() - startedAt,
   });
+  logSection('done');
 }
 
 process.on('uncaughtException', (e) => {
   cleanup();
   console.error('失败：', e && e.message ? e.message : e);
   emit('fatal', { message: e && e.message ? e.message : String(e) });
+  logSection('fail');
   process.exit(1);
 });
 
@@ -1069,5 +1857,6 @@ main().then(() => process.exit(0)).catch((e) => {
   cleanup();
   console.error('失败：', e.message);
   emit('fatal', { message: e.message });
+  logSection('fail');
   process.exit(1);
 });

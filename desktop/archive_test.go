@@ -27,7 +27,7 @@ func TestCollectOutputFilesCountsCSVOnly(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "pivot"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"report.html", "plays.csv", "SUMMARY.md"} {
+	for _, name := range []string{"report.html", "plays.csv"} {   // SUMMARY.md 已不再生成（v1.2：只出 8 个 CSV）
 		p := filepath.Join(dir, name)
 		if name != "report.html" {
 			p = filepath.Join(dir, "pivot", name)

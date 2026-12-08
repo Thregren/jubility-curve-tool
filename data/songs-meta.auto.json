@@ -1,0 +1,8446 @@
+{
+ "at": "2026-12-08T06:01:59.721Z",
+ "source": "api:music_info",
+ "versions": [
+  {
+   "id": 10,
+   "name": "jubeat"
+  },
+  {
+   "id": 20,
+   "name": "ripples"
+  },
+  {
+   "id": 30,
+   "name": "knit"
+  },
+  {
+   "id": 40,
+   "name": "copious"
+  },
+  {
+   "id": 50,
+   "name": "saucer"
+  },
+  {
+   "id": 51,
+   "name": "saucer fulfill"
+  },
+  {
+   "id": 60,
+   "name": "prop"
+  },
+  {
+   "id": 70,
+   "name": "qubell"
+  },
+  {
+   "id": 80,
+   "name": "clan"
+  },
+  {
+   "id": 90,
+   "name": "festo"
+  },
+  {
+   "id": 110,
+   "name": "avenue"
+  },
+  {
+   "id": 1000,
+   "name": "音乐魔方"
+  }
+ ],
+ "count": 466,
+ "requests": 150,
+ "items": {
+  "10000036": {
+   "title": "bass 2 bass",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/08a7587cb988fa17ec706df13062c649.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "10000039": {
+   "title": "Icicles",
+   "artist": "Jimmy Weckl",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/769c9886126c978bc702ec24a63d2b31.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "10000040": {
+   "title": "Jumping Boogie",
+   "artist": "Kozo Nakamura",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8e73d88fcf87b720205b35a9108243bf.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "10000045": {
+   "title": "Chance and Dice",
+   "artist": "日本少年",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ed72ff6dd6f4d76a49468732a61cbf44.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 6,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "10000064": {
+   "title": "あいのうた",
+   "artist": "肥塚良彦",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/81fc4b40e651162bc9ed8d9fe36aaca2.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 4,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "10000065": {
+   "title": "Evans",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7112fe6f1b109beb302e5671a0756151.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "10000067": {
+   "title": "SigSig",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ed1c110bc2868e4b2d24bb557ce862e8.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "10000068": {
+   "title": "凛として咲く花の如く",
+   "artist": "紅色リトマス",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/36e4940631500c8e9269a2dafbd2ad19.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "10000069": {
+   "title": "TRUE♥LOVE",
+   "artist": "jun feat. Schanita",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cee760dd1dbc837dd6544749cb0ebc7f.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "10000070": {
+   "title": "Slang",
+   "artist": "Kozo Nakamura",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ad8c064e59991a648682522dc1d1413e.png",
+   "gen": "jubeat",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000003": {
+   "title": "Cranberry",
+   "artist": "BEMANI Sound Team \"肥塚良彦\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ad0dec4f18af32fdf1a9f6bf259c1cff.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "11000009": {
+   "title": "Time Lapse",
+   "artist": "Hommarju",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6722aa91a5c2782348edf213d7e9d18c.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000019": {
+   "title": "和beat",
+   "artist": "Flash back Dominant",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3e47db0bf6a18b6ad924e072d9226007.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000021": {
+   "title": "Flying soda",
+   "artist": "猫叉Master feat.林ももこ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/bc6ef64af8e5fb83272ad66947b12ecd.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000032": {
+   "title": "Chewingood!!!",
+   "artist": "TORIENA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/52e04c6658c0aa86e47037e71868612d.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000034": {
+   "title": "Slipstream",
+   "artist": "lapix",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4718c786d6aa45ad85158fe9ba36bfdd.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.6,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "11000043": {
+   "title": "La libertad",
+   "artist": "Cheryl Horrocks",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d09db7d66856dcaf2266c7cff0232bba.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000046": {
+   "title": "nightbird lost wing",
+   "artist": "猫叉Master+",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a9905a99f7b59ce1b6d2c061e1b7e591.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000059": {
+   "title": "Reach The Sky",
+   "artist": "YUKIYANAGI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f2ec02221de7e3d99ed100d3559d2c1d.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "11000060": {
+   "title": "After Rain",
+   "artist": "PIKASONIC",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5ac183bf32a0884021b887fbb81b9606.png",
+   "gen": "avenue",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 9,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000038": {
+   "title": "隅田川夏恋歌",
+   "artist": "seiya-murai feat.ALT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b4eaa7d8b0667c6e0af53bdfbbc28639.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "20000039": {
+   "title": "AREA 51",
+   "artist": "96",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ac7806caae4474095d11d6b82e0c7149.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000040": {
+   "title": "eyes",
+   "artist": "小野秀幸",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2f131df60f752865d8de39f0c97dabfd.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "20000041": {
+   "title": "STARLIT DUST/スティルに捧ぐ",
+   "artist": "Des-ROW + ANT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1d036255347baf886ec81ac49c72e1d3.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000042": {
+   "title": "Queen's Paradise",
+   "artist": "Nanako",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/683867cea89fb07fc4931e88f1bba1b4.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000044": {
+   "title": "Shining Star",
+   "artist": "Sota Fujimori feat.Nagisa",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b3f3255ea0be711e4df9f11b2647dd33.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000045": {
+   "title": "Good-bye Chalon",
+   "artist": "猫叉Master+",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/767e71465a6b5b2b6b724daf8d054d9e.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000046": {
+   "title": "SWEET ANGEL",
+   "artist": "古川もとあき",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/03d935a679fe6fbe7bf5a8327c5a5c77.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 5,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000051": {
+   "title": "Macuilxochitl",
+   "artist": "TOMOSUKE",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2a2a6a9a8aa00d415950852e226c60f7.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 8,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000120": {
+   "title": "AIR RAID FROM THA UNDAGROUND",
+   "artist": "GUHROOVY",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8b70479868c2bb532188db518930c189.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.7,
+    "3": 10.7
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "20000122": {
+   "title": "Lead Me",
+   "artist": "SHOGO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4249d58668bea388f016a850d16b0327.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000123": {
+   "title": "少年リップルズ",
+   "artist": "常盤ゆう",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a902da135545ae6ba35361478d38a339.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "20000124": {
+   "title": "コイノチカラ",
+   "artist": "石阪久美子",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9d08ea448f1340558b6106182c27c6c0.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "20000125": {
+   "title": "ALBIDA",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/774dcadbf8d06538422d7eb444673099.png",
+   "gen": "ripples",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000039": {
+   "title": "Shining Wizard",
+   "artist": "96",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/739c37d78a0d7713f165cc67f90c6ee9.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000040": {
+   "title": "ALL MY HEART -この恋に、わたしの全てを賭ける-",
+   "artist": "SUPER HEROINE 彩香-AYAKA-",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ad7de5b3a396a6688b23a1461d9c33da.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000041": {
+   "title": "Love ♡ km",
+   "artist": "dj TAKA feat. REN",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/13ad5011e2f77bb47484f8a223e82bce.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000043": {
+   "title": "KUNG-FU MAMA",
+   "artist": "seiya-murai feat.ALT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/301075902dc35659bfa2f0cded18a993.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000044": {
+   "title": "さよならトリップ",
+   "artist": "Dormir",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a6e96c1a5d0afc3225566452088e98a8.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "30000045": {
+   "title": "Far east nightbird",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8f76dd9f92eaaa281ccf2693c31996bc.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "30000046": {
+   "title": "Prophet Vibe",
+   "artist": "Sota Fujimori feat. Calin",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/00f1a0b2f137cba959ac02dce436ca52.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000048": {
+   "title": "I'm so Happy",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1c3423de9f9207c75c0102f0c2f58904.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "30000049": {
+   "title": "Shine On Me",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4f0bda5d314840a8d72a78652dbc8e38.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "30000121": {
+   "title": "FLOWER",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4d6b01fc081186a6b49308b12ecd29ea.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.7,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "30000122": {
+   "title": "Theory of Eternity",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6fcd642b44262ac4537d780c61ed0339.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000123": {
+   "title": "Jailbreak",
+   "artist": "Kozo Nakamura",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a32f7156e77cdd5ebdc2372d851afc1a.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 6,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000124": {
+   "title": "キルト",
+   "artist": "Des-Sana＋wpt9",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/224c12afa2862048d1aa0e0ef04b02cb.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "30000125": {
+   "title": "STELLAR WIND",
+   "artist": "L.E.D.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c6b30ec568819e52eae9eb58a3b9e6cf.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000126": {
+   "title": "うらもからだも落花微塵",
+   "artist": "Nanako",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2ac27332df0a86749d794731b6c35d6d.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "30000127": {
+   "title": "concon",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4b324783b69163239b89b801c5953549.png",
+   "gen": "knit",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.6,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000044": {
+   "title": "陽炎",
+   "artist": "星野奏子",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a7eb03568465ab513e4dedf85f977f68.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000045": {
+   "title": "WONDER WALKER",
+   "artist": "L.E.D.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ab624895b460ce92e5da9f3576b98efe.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 8,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "40000048": {
+   "title": "Starlight Parade",
+   "artist": "肥塚良彦",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c09fc479918a453be10ca352b8fad8f5.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000049": {
+   "title": "yellow head joe",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2d54f2b9689b53df80cd7e5867fd0761.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 10.4,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000051": {
+   "title": "アルストロメリア",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/529774603d3c1d16a3b486e4d98d1aff.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "40000052": {
+   "title": "FRIENDSHIP",
+   "artist": "PON",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/eea4854858eb5a1a9da920059d0d2ad3.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000053": {
+   "title": "瞬",
+   "artist": "小野秀幸",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e0baa8de51f6b35d8de3d4f96fca70e6.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000054": {
+   "title": "流砂の嵐",
+   "artist": "劇団レコード",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f500f754e9cee6d242aa0b5dfdd852b0.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000055": {
+   "title": "[E]",
+   "artist": "dj MAX STEROID",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b7758dd42f8575a93c6712f179acb061.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "40000056": {
+   "title": "polygon",
+   "artist": "Sota Fujimori",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9831a9fa62974e8bb0cace5ee8f1ac90.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000057": {
+   "title": "量子の海のリントヴルム",
+   "artist": "黒猫ダンジョン",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fc7c7835544e46ca902edee6d335a9d7.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000058": {
+   "title": "THIS NIGHT (jubeat EDITION)",
+   "artist": "TЁЯRA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5a4e4f0c63007d6723546678f436c588.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000060": {
+   "title": "HEAVENLY MOON",
+   "artist": "Tatsh",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e1335fe15c781236fdb9620505643d9b.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000121": {
+   "title": "cloche",
+   "artist": "Qrispy Joybox",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ab523cac6f0a483680428cc635bbaac1.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000122": {
+   "title": "TWINKLE♡HEART",
+   "artist": "jun",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/37608f9643a032fb13302bddf46aace9.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000123": {
+   "title": "幸せのかたち",
+   "artist": "あさき",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d9aa32c7ac896cf2330678204a7cb02e.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000124": {
+   "title": "HEAT-BIT-HIT-BEAT",
+   "artist": "V.C.O.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/49a41b331262708858039da39c4d3c29.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000125": {
+   "title": "532nm",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/20b110448fe16649ba50fdb88b0f0b53.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000127": {
+   "title": "JOMANDA",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1c442402f7c574837c1dcac08e31059f.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 9.2,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000128": {
+   "title": "ナナホシ",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fddd1769471ff6edb3577e0158ba56ff.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000129": {
+   "title": "The Wind of Gold",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/36ef59e3f21807ea8bdd6b86a252aa8a.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000151": {
+   "title": "Rush!!",
+   "artist": "kors k feat.吉河順央",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6243e60e9e18a992ccb4801bddc3b738.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000152": {
+   "title": "DOUBLE IMPACT",
+   "artist": "DOUBLE IMPACT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9faacad9051ccdef19e63a5bdfe0b57c.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 6,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000156": {
+   "title": "800nm",
+   "artist": "Another Infinity (Ryu☆×Starving Trancer)",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/70acd439835fe2624a8963dc93d979b1.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000157": {
+   "title": "RePrise",
+   "artist": "SHOGO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/46b0d5b2cf3f14bf347e4c6b5ac1e0d4.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "40000159": {
+   "title": "Riot of Color",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/015185160b1d94dfa7e665774044a07b.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "40000160": {
+   "title": "ギタ・ドラ・jubeat大夏祭りのテーマ",
+   "artist": "DNM盛り上げ隊",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/efafd50ef7981f6009d9de296c387f1b.png",
+   "gen": "copious",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000021": {
+   "title": "squall",
+   "artist": "猫叉Master+",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/987a30ef057399760e72e7f837d9ac83.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 6,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000023": {
+   "title": "アストライアの双皿",
+   "artist": "ZODIACSYNDICATE",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ea1f25450ca3225316e0cbed890ff035.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.5,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000024": {
+   "title": "フー・フローツ",
+   "artist": "Nanako",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/283557401f539c44c95dc60259a01ba9.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000027": {
+   "title": "我が麗しのバレンシア",
+   "artist": "劇団レコード feat. Mille Face",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7942b0eb51381b61990c16c7cf17411d.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000030": {
+   "title": "PRANA",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c513b6848fe84b5ffea2b26fb80876be.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000031": {
+   "title": "quaver♪",
+   "artist": "Risk Junk",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ef0fc455c0b8a75ffb899914c8317335.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000032": {
+   "title": "Fantasia",
+   "artist": "TЁЯRA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dabdf2edf26eb62dc8922e0b079e4994.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000034": {
+   "title": "Amalgamation",
+   "artist": "Mystic Moon",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/22387b2cba5a6989b5d3e81741f24e60.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000037": {
+   "title": "亡国のヒストリア",
+   "artist": "劇団レコード",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2ad6f3f864fbae8031d85a1dd45209f6.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000039": {
+   "title": "Happy",
+   "artist": "Sota Fujimori",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d37bee70388c912461aa99dd41287752.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000040": {
+   "title": "恋閃繚乱",
+   "artist": "2B-Waves",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7a1a6a6f4a3c180839c29fc54d1d5349.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000041": {
+   "title": "Magnetic",
+   "artist": "Sota Fujimori",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7e29839b839179f23055e9033ae6231c.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000042": {
+   "title": "Baby Bleep March",
+   "artist": "seiya-murai",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cc7881cad4547c2bfcde45eb4198af9a.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000043": {
+   "title": "Vanity",
+   "artist": "Vivian",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b38574ad6690fc548a79c43da1e050cc.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000044": {
+   "title": "Asterism",
+   "artist": "ZUKI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/00e4158ed8c23a3827b9e119f39e99ad.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000046": {
+   "title": "BLUE STRAGGLER",
+   "artist": "L.E.D.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/714b13cf6082af932f35889a8ac5d95b.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.7,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000047": {
+   "title": "POINT ZERO",
+   "artist": "猫叉Master+",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fe3d439a0c9b01c9bb53ed2076f585a5.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000049": {
+   "title": "Little Star",
+   "artist": "REDALiCE feat. Ayumi Nomiya",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e4dd67b216fead157f7b5a7f29f81f0f.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000056": {
+   "title": "SEED",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3bba7a78c06a2daea4433abd32a63d56.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000057": {
+   "title": "Twinkle Wonderland",
+   "artist": "Qrispy Joybox feat.Sana",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1b605db5f6c6222e0b78eb5f85bfdaa3.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000059": {
+   "title": "milky ice bear",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d087706352eb66a6b1b4e3758c72d1ee.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000071": {
+   "title": "朧",
+   "artist": "HHH×MM×ST",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/65e9216a7bd878b64087780a7f4860c5.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000073": {
+   "title": "spring pony",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/75648b48960da9cb9ddbb19005052ce3.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000075": {
+   "title": "Across the nightmare",
+   "artist": "Jimmy Weckl",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e25824e81d0b25e227ec8fab3fc977f8.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000078": {
+   "title": "True Blue",
+   "artist": "dj TAKA feat.AiMEE",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8515a4102efe5c59924ef9e59d30a285.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 9.7,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000079": {
+   "title": "Cassis",
+   "artist": "肥塚良彦",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c3b80f062fe1daeeb340618fe3d44049.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000080": {
+   "title": "蒼天",
+   "artist": "Tatsh",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9f2fd16556b7418194b6a953a0051ca8.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000081": {
+   "title": "snow prism",
+   "artist": "Qrispy Joybox",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0de3d2b3c8a19c405509d8ef33f4c474.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000083": {
+   "title": "Cosmic Hurricane",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/35204e992e02ad70122ba07308cca9e1.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000086": {
+   "title": "HEART BEAT FORMULA",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0cd9ae6dcad473704a0144f700929a37.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000089": {
+   "title": "Chronos",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8f44866453234e816eadf870df4a9d3a.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000090": {
+   "title": "O JIYA",
+   "artist": "ASMAT & emi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9845a92fdf38d18b3cc6e4426320fbcf.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000093": {
+   "title": "紅蓮の焔",
+   "artist": "劇団レコードfeat.浅葉リオ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a48d3642bcb95d4941f6e861de255553.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000096": {
+   "title": "トリカゴノ鳳凰",
+   "artist": "L.E.D. Vs. 幽閉サテライト",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/50e9522b7d243f74d9074e9829ea729c.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000097": {
+   "title": "Proof of the existence",
+   "artist": "猫叉Master+",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1c8c9f3889aa430ab3278b4da50c58eb.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000100": {
+   "title": "Sol Cosine Job 2",
+   "artist": "DJ TECHNORCH",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8ed157f46e25d3deca3df87d6320cde5.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.5,
+    "3": 10.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000101": {
+   "title": "Rainbow after snow",
+   "artist": "猫叉Master feat.林ももこ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/371ecc797359554fac9fd394fa42e339.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000107": {
+   "title": "此岸の戯事",
+   "artist": "Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/74f38b20354b88084dc2be1d21c6c862.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000109": {
+   "title": "ヒーロー",
+   "artist": "鈴木友里絵",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fda587a0532e8c0a6777f520d7e8633c.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000110": {
+   "title": "君の元へ",
+   "artist": "久保田祥平",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/274df74c7c55b8feaf391ee35a9a597e.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000111": {
+   "title": "Move That Body",
+   "artist": "Expander",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/89fab26a2846dc6af1673b4e1b8a2327.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000112": {
+   "title": "Arousing",
+   "artist": "DJ TOTTO feat.吉河順央",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dddc558a82daebe3dd198a43292c3ed5.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000113": {
+   "title": "Sakura Sunrise",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/bd2dff2ce20b3e4695684e44f1923aeb.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000115": {
+   "title": "Go For The Top",
+   "artist": "U1 overground",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/00c12f8ce14772ee1e30decceb51053d.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000117": {
+   "title": "heron",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5e8f357bc1d29e39d24827cd71fad110.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000118": {
+   "title": "New Gravity",
+   "artist": "Starving Trancer",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b2416b3ed2068d75cb26118aa02bdfea.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000119": {
+   "title": "梅雪夜",
+   "artist": "Qrispy Joybox feat.mao",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8c72ab7c4635d27599dd61c2d846f992.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000120": {
+   "title": "Clumsy thoughts",
+   "artist": "猫叉Master feat. *spiLa*",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/05810d53b518f4d06fdfd09c198dd423.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000121": {
+   "title": "この青空の下で",
+   "artist": "TAG meets “eimy”",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8b5655de5851a56b8814af7f192d0cae.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000123": {
+   "title": "VALLIS-NERIA",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7bf80b146e5e7426668d31f7b4fb49e0.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000124": {
+   "title": "Our Faith",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/35e1bc6a11d05883eefd504b14d105b1.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000125": {
+   "title": "愛は不死鳥の様に",
+   "artist": "真紅の薔薇の騎士Prim",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/da6274eaacedd55f85198c548776d80a.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000126": {
+   "title": "Lisa-RICCIA",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/17c7db725e577d1c702308e54c35d9c1.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000127": {
+   "title": "Broken",
+   "artist": "dj TAKA feat.AiMEE",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0603f684be7b45d55ccacc30712d3005.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000128": {
+   "title": "ストレイ・マーチ",
+   "artist": "少年ゾディアック",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b8c05cc03942b056a61a18b560d77c2f.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000129": {
+   "title": "ZZ",
+   "artist": "D.J.Amuro",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/91d35ffaff6dc8beda14e56807e758a0.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000132": {
+   "title": "Wow Wow VENUS",
+   "artist": "VENUS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/47e1afd5714b5fddeb2f4bd4ef1a7fef.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000133": {
+   "title": "DRAGON KILLER",
+   "artist": "96 vs. Mutsuhiko Izumi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/71156ce5d317cca615b9779520434c98.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000134": {
+   "title": "Elemental Creation",
+   "artist": "dj TAKA meets DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/62561009eebfa1dfed746bf87b1f966d.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000136": {
+   "title": "晴天Bon Voyage",
+   "artist": "TOMOSUKE × seiya-murai feat. ALT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/99ad6c3a495d5d4d8c4e24247415e1c2.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000137": {
+   "title": "STULTI",
+   "artist": "MAX MAXIMIZER VS DJ TOTTO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b5980b5d7ec03ece98fb3634da38d185.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000139": {
+   "title": "お米の美味しい炊き方、\nそしてお米を食べることによるその効果。",
+   "artist": "大日本鉄倶楽部【あさき＆９６】",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/731a3ebcea2adb5274624a6af3b07d14.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000140": {
+   "title": "創世ノート",
+   "artist": "PON+wac",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0ef69b1749b4810f95887e4c6777cb33.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000141": {
+   "title": "Synergy For Angels",
+   "artist": "TAG×U1-ASAMi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/22d5f4fc0123ef5b73d78392b8bc2e3f.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000142": {
+   "title": "Empathetic",
+   "artist": "Sota÷Des",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/df86648621a58c061abd9328106633ac.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000143": {
+   "title": "GAIA",
+   "artist": "猫叉L.E.D.Master+",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9fbd95ef0f669c99830a9a523af60016.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000147": {
+   "title": "I/O",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d13f1dce0823aad1e14acacc2810ba1e.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000149": {
+   "title": "RED ZONE",
+   "artist": "Tatsh＆NAOKI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/59372c2a8649088a9dba1214b1ed3dd7.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000150": {
+   "title": "Flip Flap",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f12acfc0c01cf024046d2a538b6672e5.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000156": {
+   "title": "sola",
+   "artist": "小野秀幸",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e4fef572015780ff815af4390ec9ac99.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000158": {
+   "title": "Never Look Back in Sorrow",
+   "artist": "AIKO OI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/11b24470841ffab113954505ac3d5935.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000159": {
+   "title": "chaplet",
+   "artist": "DJ TOTTO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/12d8c40eee1b1868e6a45262a21a5078.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 9.3,
+    "3": 10.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000160": {
+   "title": "Little Flipper",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d35e1ca6deb5425702d16dbf57fb5ff2.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000171": {
+   "title": "サヨナラ・ヘヴン",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b5d8a725ffdcd631ca5dfe9678a62cd2.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000172": {
+   "title": "リメンバーリメンバー",
+   "artist": "rino & m@sumi from plastic penguin",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b3305543633f755fb5a2e8ef61b4df21.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000175": {
+   "title": "Brand New World",
+   "artist": "VENUS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1713290df0dff7b08de63ab497ba3408.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000177": {
+   "title": "黒髪乱れし修羅となりて",
+   "artist": "村正クオリア",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f06fecd81d5b108663b537323ecde584.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000178": {
+   "title": "カラルの月",
+   "artist": "猫叉劇団",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1556e4cbe9a2452dd1fcb5ad3b437df7.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000180": {
+   "title": "少年は空を辿る",
+   "artist": "Power Of Nature",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5f9bc900c1af5bbb9778b5c5bf961c59.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 9.4,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000181": {
+   "title": "終末を追う者",
+   "artist": "S-C-U×PON",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8421a20674b317d6e086116913fb4304.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000182": {
+   "title": "Windy Fairy",
+   "artist": "DJ TOTTO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b367b756721d9a47869f4118153e623e.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000189": {
+   "title": "Straight Oath",
+   "artist": "矢鴇つかさ feat. 三澤秋",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c0ec49344e8bad150c388c643f4e59ad.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000196": {
+   "title": "Fly with me",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/11dd9083919dddb3daed81d200fcc0ef.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000198": {
+   "title": "Right on time (Ryu☆ Remix)",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/92905e27f7eb32034db9ac2d9c9c8af6.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000200": {
+   "title": "Dragon Blade",
+   "artist": "Kozo Nakamura",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/48d71bdb59a927ca77be3dea40900da7.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000201": {
+   "title": "夏・KOI・ムッシュ!!",
+   "artist": "ビーチサンダルズ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8353f63f1824587c82fd148bc9e29221.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000202": {
+   "title": "TSAR BOMBA",
+   "artist": "L.E.D.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1441ba21b187003e7fbbf85cc7b01272.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000204": {
+   "title": "イ号零型",
+   "artist": "あさき",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f37f20b45e6a31c4b20a3db41bbf98a7.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000205": {
+   "title": "Life Connection",
+   "artist": "world sequence",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7c7d0e437f0c32113aa3557539d1a45f.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000206": {
+   "title": "We're so Happy",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d16b6f0084ff71e903cb79c68f094d08.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000207": {
+   "title": "Gimme a Big Beat",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/10978a2684069ffe9a2bade2d4ab7844.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000210": {
+   "title": "Romancing Layer",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1e7d6739ebd3ba8bceaace638c77cde6.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 9.4,
+    "3": 10.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000213": {
+   "title": "robin",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/49e72d8d2db7a2d28964fec22c01194c.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000214": {
+   "title": "カラフルミニッツ",
+   "artist": "Qrispy Joybox feat.mao",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/aaf0553c424f82bd0e4c803beda45e16.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000216": {
+   "title": "優勢オーバードーズ",
+   "artist": "PON",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dd0dd483e324dc4d5124c60a45bbf55c.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000220": {
+   "title": "影縫い胤撒き",
+   "artist": "Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4db91beb921f0d4eaac6f86d8e23c680.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000232": {
+   "title": "Endless Chain～2人でトリガーをひこう～",
+   "artist": "私立BEMANI学園軽音楽部",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/966a15faf1bd176653846713ee892c9e.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000235": {
+   "title": "ほしふり",
+   "artist": "Sana",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6af043f424aaffd9edf39e1477f0afa1.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000236": {
+   "title": "Sky Is The Limit",
+   "artist": "Sota F. feat.Anna",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/77f481d761be23a4d3ef7d2265f19c5d.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000237": {
+   "title": "ツキミチヌ",
+   "artist": "CULTVOICE by S.S.D. PRODUCTS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/70b49633dd2f9fe7d0e5144aa609388c.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000238": {
+   "title": "ポップミュージック論",
+   "artist": "ギラギラメガネ団",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/12f0461569d238690262608f1981931b.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000239": {
+   "title": "ZED",
+   "artist": "USAO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3d22fb6a48dc08619cac40e312530b7b.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000244": {
+   "title": "HYDRA",
+   "artist": "96",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/087c7f65112195fa9e33bff2d7e1dfa0.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 9.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000252": {
+   "title": "Mono Logic",
+   "artist": "DJ NAGAI feat. Ayumi Nomiya",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3d53f22d50279bc27a3a46a853e41844.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000254": {
+   "title": "Stella Sinistra",
+   "artist": "Akhuta Philharmonic Orchestra",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ff30f6ad37564e27a78884d2c91a1ada.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000255": {
+   "title": "マインド・ゲーム",
+   "artist": "96 with メカショッチョー",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7c6fc730fa151df210eb652989daa111.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000257": {
+   "title": "HYENA",
+   "artist": "Hommarju",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a0b338c616daa863f8f25f4ac356cde5.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000258": {
+   "title": "Squeeze",
+   "artist": "VENUS feat. Mutsuhiko Izumi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0e195a201fd1fcd89557232d5df1c23a.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000260": {
+   "title": "野球の遊び方　そしてその歴史　～決定版～",
+   "artist": "あさき大監督",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8b6355f7795249b0fdd2ae7281971652.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000261": {
+   "title": "轟け！恋のビーンボール！！",
+   "artist": "ダイナミック野球兄弟 v.s. クロスファイヤーPrim",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fd8ccffac5b0dd347fbc511a268c16b2.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000262": {
+   "title": "IX",
+   "artist": "dj TAKA VS DJ TOTTO feat.藍",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f3734c2940c084bc841b5d35800ea4ec.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 9.5,
+    "3": 10.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000263": {
+   "title": "恋愛観測",
+   "artist": "NU-KO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/afef2f6a28295fd3555f448804faeb93.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000269": {
+   "title": "smooooch・∀・",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/33ca49b25cd8313477eb519136526a49.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 10.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000270": {
+   "title": "Second Heaven",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cb0d621468874d8bb2c16760513cec7b.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000272": {
+   "title": "恋する☆宇宙戦争っ!!",
+   "artist": "Prim",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fb63017b0b1a289988ccf21947dd999f.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000275": {
+   "title": "Engraved Mark",
+   "artist": "Ryu☆ ∞ Des-ROW",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f243f4b3a3860c8db58dac8c0173fc2d.png",
+   "gen": "saucer",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000277": {
+   "title": "DANCE ALL NIGHT",
+   "artist": "Sota Fujimori",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4e5f01c8c7324b3aa9293a57c30ba3c4.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "50000278": {
+   "title": "Thank You Merry Christmas",
+   "artist": "VENUS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/07148df9105f9a553103beb9738bd438.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000280": {
+   "title": "time granular",
+   "artist": "ZUKI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/535624a72df8b1d6799c90982ca6202a.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000287": {
+   "title": "Follow Tomorrow",
+   "artist": "HHH×MM×ST",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/23a11d1650ce1edff93d9c88b8814481.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000288": {
+   "title": "SHION",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/743503f526798bd63f9696ea959da877.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000323": {
+   "title": "ドーパミン",
+   "artist": "U1 overground",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/aea1ea488beceeff65f60b5b3c550dac.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000325": {
+   "title": "枝に結ぶ願い",
+   "artist": "Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/31d27d3ceb4681954643313afa5c63de.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000338": {
+   "title": "Metric",
+   "artist": "Hommarju",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/02fcb72d14c4e2bcf526e20c8080ab88.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000339": {
+   "title": "FUNKY SUMMER BEACH",
+   "artist": "P*Light",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5b3be18b6faf74ae3bda07873bba0d91.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000344": {
+   "title": "Cleopatrysm",
+   "artist": "ピラミッ℃",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e64ceabbc77020343b0cb893e5812271.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000345": {
+   "title": "御千手メディテーション",
+   "artist": "昇天家族",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a571d70afd2b7eaaa2bfc8638556bb99.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.1,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000346": {
+   "title": "KHAMEN BREAK",
+   "artist": "くふおー",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f53f5eb0d8b7685636dc9627e779be1d.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000347": {
+   "title": "passionate fate",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/35a0913ac93641a4c55dcf497f282b2a.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000349": {
+   "title": "ポチコの幸せな日常",
+   "artist": "NU-KO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0a6f6f89322c1e345efe8d66c76faae5.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000350": {
+   "title": "Resurrection",
+   "artist": "Dormir",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ba4c2f43ad391630d1873debafa30a7d.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000368": {
+   "title": "10,000,000,000",
+   "artist": "TAG feat. 96",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3b81c192dc3f7843072e3f83118b4f5c.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000372": {
+   "title": "Scars of FAUNA",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8b965a9d7fc23fa63cab946b2c37363e.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000376": {
+   "title": "EXORCISM",
+   "artist": "SOUND HOLIC feat. Nana Takahashi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/67f80391b739b4deffad56492b692b18.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000381": {
+   "title": "High School Love",
+   "artist": "DJ YOSHITAKA feat.DWP",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6d566a231e39e701bfe5dbb564361bdb.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000382": {
+   "title": "planarian",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9c84ec906312e00eca77932715f6827f.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "50000383": {
+   "title": "7 Colors",
+   "artist": "kors k feat.吉河順央",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/79b7d3ccac757c448b98dd5d95ac7e02.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 9
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000387": {
+   "title": "まるでマトリョーシカ",
+   "artist": "seiya-murai feat. ALT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/058c2e0dcb55e70240f98d7f67456c6d.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000388": {
+   "title": "フレッフレー♪熱血チアガール",
+   "artist": "裏マドンナだ！Primちゃん",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0d2f8b81425ab96f662ceeeb4b02d5b9.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "50000399": {
+   "title": "朱と碧のランページ",
+   "artist": "NU-KO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/64b10f1e52aa3a63b892c82a9ec776b3.png",
+   "gen": "saucer fulfill",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000005": {
+   "title": "Two Pianists",
+   "artist": "小野秀幸",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1279e5cef6ff9d05414f763537823aec.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000007": {
+   "title": "prop the world",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/12b5e712f100f929a5b6de0f152a6a7a.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000008": {
+   "title": "overcomplexification",
+   "artist": "かめりあ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/897281ebdebbe27d14f27a985f45dcf5.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000009": {
+   "title": "Too Late Snow",
+   "artist": "movies (moimoi × Xceon × Dai.)",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/01bcfe9fac95a5383d6adba901bb076d.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000010": {
+   "title": "アガット",
+   "artist": "Bazole",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/07e0d9cdfe7338d9cd9368b557e494d2.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000056": {
+   "title": "SWEET HOME PARTY",
+   "artist": "劇団レコード",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/86485da9ae419556179219846fd621eb.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000060": {
+   "title": "ビビットストリーム",
+   "artist": "DJ TOTTO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/08c7f47366b93e6c075b7b8c2ece954c.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000065": {
+   "title": "天空の華",
+   "artist": "S-C-U × U1 overground",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/70492ece56f9020212be56046748e315.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 9.5,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000066": {
+   "title": "TWINKLING",
+   "artist": "猫叉Master feat.ミミニャミ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/625d125290476d1847d8612f7b90858d.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000067": {
+   "title": "惑星☆ロリポップ",
+   "artist": "SOUND HOLIC feat. Nana Takahashi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/063a9b78678df46158094e5daa516cdc.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.9
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000071": {
+   "title": "twinkle noise",
+   "artist": "ZUKI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c1ed2e879dfe1b9d82ac45f6087073dd.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000073": {
+   "title": "Sacrifice for Justice",
+   "artist": "RoughSketch",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ed27fe32ed3118b35623c1f86e965b72.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000074": {
+   "title": "Rock The Club",
+   "artist": "Expander",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c7fa58ba14962e9a04edf829c5e3e53e.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60000075": {
+   "title": "日天悦扇紊舞",
+   "artist": "Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1fed0a33509c76839159cdb47c6d1850.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000076": {
+   "title": "霖が哭く",
+   "artist": "Power Of Nature",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e0f02527d324508dff8c4c69b3c133ab.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.6,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000083": {
+   "title": "MAGICAL SUMMER SMILE",
+   "artist": "wac feat. VENUS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8fbfd0cc67f5a52e24c82f2b10ca2477.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000107": {
+   "title": "龍と少女とデコヒーレンス",
+   "artist": "黒猫ダンジョン",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/00766c37b6f313f98e81bb87d5e1928c.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60000113": {
+   "title": "Just Believe",
+   "artist": "小寺可南子",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7f5f23906356df080f1e96bd64ddcab8.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "60001002": {
+   "title": "robin [ 2 ]",
+   "artist": "S-C-U",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6136d77f1fd40d53f37c4411fc7e2cfb.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "60001003": {
+   "title": "FLOWER [ 2 ]",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4c4274e818de092a13351008c9b81f6f.png",
+   "gen": "prop",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000002": {
+   "title": "UROBOROS OVERDIVE",
+   "artist": "L.E.D. feat. YURiCa/花たん",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b982b905d73df445221372394fd79bab.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000007": {
+   "title": "Hunny Bunny",
+   "artist": "U1 overground",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0b2c10f6321d0de4331e1fd29e4b5ba4.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000009": {
+   "title": "CIRCUS U CRIC",
+   "artist": "Nanako",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7bbc6159107166b8d1bfc43ef5ebf037.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000010": {
+   "title": "Mirage of the Mirror",
+   "artist": "SHAMDEL",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/be0f6b9d3a8e0e94d6467d1f499e01f4.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000066": {
+   "title": "Good bye, Summer～さよならは言わない～",
+   "artist": "私立BEMANI学園軽音部 OB",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5b0f585527af05c408bef15ae6f4c5e3.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000067": {
+   "title": "星宿る空の下で",
+   "artist": "Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9d6bc91f805670c716d68dad8fe3f149.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000068": {
+   "title": "六花にくちづけ",
+   "artist": "Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6e554c6d243e326a12b1c787a65253cc.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000074": {
+   "title": "Entrapment",
+   "artist": "Expander",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8d1a08ff20b5815e0d3641b7f8260636.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000075": {
+   "title": "不可説不可説転",
+   "artist": "OSTER project",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b107fd8ad9fb97eac3f47e94a34a290e.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000076": {
+   "title": "FUJIMORI -祭- FESTIVAL",
+   "artist": "VENUS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a5cc49eb08cde839b2368ca1f84f85ef.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000077": {
+   "title": "NISHIMURA -祭- CARNIVAL",
+   "artist": "S-C-U x U1 feat. VENUS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4b03cc38bf1283107a51801784fe4c11.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000083": {
+   "title": "Boss Rush",
+   "artist": "USAO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b4386ebc1b5fc04f683f0cefe85520cf.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000093": {
+   "title": "Grand Chariot",
+   "artist": "xi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c20cce1bbfd17b804445f4393fa08c5e.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 10.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000095": {
+   "title": "Sephirot",
+   "artist": "SHIKI",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/88dd49c86fce85460845d3fd24d54d6d.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.4,
+    "3": 10.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000102": {
+   "title": "aleatrik",
+   "artist": "nc ft. NRGFactory",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/92fef593b6366ae4a7b285e726824bf6.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000104": {
+   "title": "Invisible Border",
+   "artist": "world sequence",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8962ff822b593d6d38752d1f8d821463.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000106": {
+   "title": "ULTRA HAPPY MEGAMIX",
+   "artist": "DJ Genki",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/07423c8a3c80511e40aa0341f86e0345.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000113": {
+   "title": "Destiny lovers",
+   "artist": "くにたけみゆき",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e933277d186f31d2f2aa246114367057.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000115": {
+   "title": "夢有",
+   "artist": "Des-ROW・組",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/81dceb40429e714fd0b1e2cb2da44fc7.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000116": {
+   "title": "Bleep Beep Bop",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/12eba3907d569cf13a5e91c5cd58c083.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000117": {
+   "title": "Knell",
+   "artist": "Project B-",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e71a673bcd3e2253d6b06b9d28f23f8b.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000134": {
+   "title": "蟲の棲む処",
+   "artist": "かめりあ feat. Nana Takahashi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3ac38a0ca382e5fc8f44da72803c7340.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000135": {
+   "title": "Phlox",
+   "artist": "Sota Fujimori 2nd Season",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/422b79979b00c7489c7f7d0508152e5d.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000138": {
+   "title": "SPACE VILLAGE",
+   "artist": "サイバー劇レコ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/24e73d12d3a2f2eeca70b08f0207e6a1.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000139": {
+   "title": "キミとワタシのオンガク",
+   "artist": "seiya-murai feat. ALT",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d078c81a8aebe69047517588e5279ac4.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000140": {
+   "title": "スカイダイバー",
+   "artist": "ヒゲドライバー feat.ヒゲドライVAN",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b54c4c566a4340317c3d803ffed27bdf.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000143": {
+   "title": "バビロニア",
+   "artist": "劇団レコード",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9e36fc2cfb07211a6e4cf070c7077fc2.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000144": {
+   "title": "バビロニアの旅人たち",
+   "artist": "Babylonian Vates",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ccc7c3e4141943b0ea3b4bfdc1fc8eb4.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000146": {
+   "title": "それは花火のような恋",
+   "artist": "夏色バーニングラブ☆Prim",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/619425e4129cb029270aacf3157358ec.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000147": {
+   "title": "分けるな危険！モモモモモモーイズム",
+   "artist": "ARM×狐夢想 feat. 桃井はるこ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6120fdff129930bab31414d573007328.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000150": {
+   "title": "CARNIVOROUS",
+   "artist": "SOUND HOLIC feat. Nana Takahashi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b24885047d13ada18f9d6c9c5ce6ba7d.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000154": {
+   "title": "Bonjour, The World!!",
+   "artist": "中島由貴 feat. dj TAKA with S-C-U meets Akhuta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c3efab3b089b88d6d08c627622fd0596.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000163": {
+   "title": "にゃんのパレードマーチ♪",
+   "artist": "DJ TOTTO feat.にゃん",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cd587f63a512adc0aab1bba5305baa8f.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000164": {
+   "title": "nostos",
+   "artist": "Setaria Virtuoso",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e7e3d888bbd88cd754b874eb344f18fd.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "70000170": {
+   "title": "ケンぱ！ケンぱ！拳拳ぱん打！",
+   "artist": "ぱんぱんぱん打",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b42512290e300a0957a986d14c51223f.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000174": {
+   "title": "ぱんだしんけん１、２、３ ～ちえ！\nおっしょさんにはかなわないや！～",
+   "artist": "おひさまくらぶ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0332ef825a932e97c60a7c6bf2bc416b.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "70000181": {
+   "title": "見習い天使と星降りの丘",
+   "artist": "DJ TOTTO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ada0fe42065705faaea37799f14aef04.png",
+   "gen": "qubell",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000007": {
+   "title": "Blue Sky",
+   "artist": "Sota F.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/74805439dd08aa4923f860290bba2afd.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000008": {
+   "title": "レゾンデートル、前線より",
+   "artist": "中島由貴",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a191407ca9b7ed91c4ca4a5220e4c342.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000009": {
+   "title": "Wandering Gravity",
+   "artist": "Nazzo-Non-Heat",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/324a31a5950daaa594ea33bdbfcdb98a.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000010": {
+   "title": "Passion",
+   "artist": "KAN TAKAHIKO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/46be61d06c0b40e0a283e84f570c8fb7.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000021": {
+   "title": "パピポペピプペパ",
+   "artist": "P*Light",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a04512554473c08d875487a68c4b99f7.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000022": {
+   "title": "Wowie Zowie!",
+   "artist": "Hommarju",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ef90b9f33d8fed74bfef3d803c9dd672.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.8,
+    "3": 10.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000023": {
+   "title": "Midnight City Warfare",
+   "artist": "sky_delta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dfe1936127ec8b693ec585768cb8df71.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.2,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000024": {
+   "title": "アドレナリン",
+   "artist": "U1 overground",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5206fb60230ff99325d3140cee30cf41.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000026": {
+   "title": "Welcome!!",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ea7d6039650076ec88c97f3ed7a3e0ba.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000054": {
+   "title": "Another Phase",
+   "artist": "TAG",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d8df566b6cd73907d847a63db97f3a59.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000056": {
+   "title": "羽根亡キ少女唄",
+   "artist": "純情ディスコード",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/08f7143b2360c3f3efde2abc376a87a8.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000063": {
+   "title": "Fly far bounce",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/28bd8f5447b151bd0b896f3f847ff9f2.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000064": {
+   "title": "Pee-wee Boogie",
+   "artist": "ARM",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dab29ef63bcc71000d7b77063ec8dd69.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000065": {
+   "title": "Evans ～NOSTALGIA Ver. ～",
+   "artist": "DJ YOSHITAKA Arranged by まらしぃ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/224c8c0b13b34a2f537a57b1378d2e33.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000071": {
+   "title": "ヤマトなでなで♡かぐや姫",
+   "artist": "ロマンチック♡Prim姫",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/850bb7cda94d96a1a9c57740c6270967.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000072": {
+   "title": "Shout!!",
+   "artist": "Qrispy Joybox feat.mao",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/891a156f6039aa2017b60b4a412e356c.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000076": {
+   "title": "Be a Hero!",
+   "artist": "中島由貴",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/56a0cc23111404cfb1afdf94fd8210d2.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000084": {
+   "title": "No One Can Reach The Truth",
+   "artist": "BEMANI Sound Team \"TAG\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2e34de8f4a156aad01a593c34d8efd78.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000085": {
+   "title": "Never See You Again",
+   "artist": "BEMANI Sound Team \"U1 overground\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5f31344d1adeba7f3a2fb3230b58a24d.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000086": {
+   "title": "Diastrophism",
+   "artist": "かめりあ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a5da30024e4f5e89b5a69e9087f13e84.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 9.4,
+    "2": 9.6,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000087": {
+   "title": "Roll the Dice",
+   "artist": "lapix",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/82085d355fa20864a8bbed4acaa65e8a.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.1,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000102": {
+   "title": "One More Reason",
+   "artist": "GUHROOVY",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0b5c0fa65feb800c15374d1f95e43186.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000110": {
+   "title": "Fairy Fair",
+   "artist": "ぺのれり",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/405312149ec6a3480ff6c22062627332.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000113": {
+   "title": "Alive in my Soul",
+   "artist": "aran",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/eb2955923fb5be0726bdc0ffa895ed72.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000118": {
+   "title": "Singularity",
+   "artist": "xi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/747650340eeb318eabdaf2a3841fc367.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000119": {
+   "title": "飽和世界",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/176f67fbc68ba7e1b4c347256d7ce586.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": true
+  },
+  "80000128": {
+   "title": "ミカヅキ:コネクト",
+   "artist": "かゆき",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c3a74244543f7aadde7c7e47a0d6db9d.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000132": {
+   "title": "星座が恋した瞬間を。",
+   "artist": "BEMANI Sound Team \"DJ TOTTO feat.MarL\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dd120c0eeff9e40eab09832120ae1541.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80000136": {
+   "title": "風鈴花火",
+   "artist": "BEMANI Sound Team \"劇団レコード\"feat.結良まり",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ff75120205548c70cf4692703f778644.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80000137": {
+   "title": "Prey",
+   "artist": "BEMANI Sound Team \"Dustup\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9ed547b8031d538c6117ff1cd7fa538e.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.2,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "80001003": {
+   "title": "SEED [2]",
+   "artist": "DJ YOSHITAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d003f4b92c113bc47ad4fdc8bd3ef609.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80001013": {
+   "title": "Scars of FAUNA [2]",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/273828d66481473bc7142019e220357d.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "80001015": {
+   "title": "アガット [2]",
+   "artist": "Bazole",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/42131e2082a9ea1852daf7d5a4ad60b9.png",
+   "gen": "clan",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000002": {
+   "title": "インドがパッカーン！！煩悩マハラジャドリーム",
+   "artist": "ARM × かたほとり ft. 柊木りお",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8536e928b47606da2c46418db84b1e4d.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000004": {
+   "title": "Sahara",
+   "artist": "Hommarju",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/25ab79fe7bc9ce4df945759d2eae498c.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000005": {
+   "title": "Phantasmagoria",
+   "artist": "Maozon",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a5f21dfb697aaf430c68898496ea6838.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.3
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000006": {
+   "title": "EMOTiON TRiPPER",
+   "artist": "sky_delta",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/355561b42485bacc2c9874030257ee36.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000007": {
+   "title": "恋 No リセットゲーム!!!!!",
+   "artist": "DJ Genki feat. ななひら,yukacco,藍月なくる",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/75dbc1f501bc5d3df418b58aba8ce13c.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 9.1,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000009": {
+   "title": "In Your EyEs",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6d698e7ed6f6f51ac0c3e55f6419d0a7.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000010": {
+   "title": "ROCK ju",
+   "artist": "C-Show",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/edace10129acf4f04c4d217ab769191a.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000011": {
+   "title": "雨上がりの空に",
+   "artist": "猫大樹",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/649737cc1eebffc57798a100fa83f47b.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.7,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000013": {
+   "title": "Welcome to the Mosh Pit",
+   "artist": "lapix",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2bc77cc3b868b452b56efbcba8297248.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.6,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000014": {
+   "title": "Dream drip macchiato",
+   "artist": "BEMANI Sound Team \"TAG\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/28187ba7c72751ae66f9b2d02b9d7540.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000015": {
+   "title": "Radius",
+   "artist": "BEMANI Sound Team \"Sota F.\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0000d57302f5e5cbabcf79fb8a8428a5.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000016": {
+   "title": "Pegasus",
+   "artist": "BEMANI Sound Team \"Expander\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9fcb118504f3b1512c52535e19a68637.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000017": {
+   "title": "Glitter Cube",
+   "artist": "BEMANI Sound Team \"dj TAKA\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5117dba5e3a320840fb8983b9b9c7bd9.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000019": {
+   "title": "星の小舟",
+   "artist": "BEMANI Sound Team \"猫叉劇団\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a5e4e1a950d3088d3df62779600f8a9d.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000021": {
+   "title": "月影小町",
+   "artist": "駄々子",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/840bc37db73014e74f71f9cc4267dcdb.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000022": {
+   "title": "タンポポ",
+   "artist": "豚乙女",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3630f991864124703abb8f7bd5b9c63d.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000023": {
+   "title": "リリーゼと炎龍レーヴァテイン",
+   "artist": "黒猫ダンジョン",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2749f7f383f62e5c9a3bd7760d2efd94.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.5,
+    "3": 10.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000046": {
+   "title": "Light Shine",
+   "artist": "Ryu☆",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/13886d48355a63e2c736138df026d492.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000047": {
+   "title": "pedigree",
+   "artist": "BEMANI Sound Team \"S-C-U\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/518b96dc45cbd4802aced17a7ab6ae19.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.6,
+    "3": 10.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000052": {
+   "title": "Catch Our Fire!",
+   "artist": "中島由貴",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a68843acf8255e16614cf7e99129c461.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000057": {
+   "title": "1116",
+   "artist": "BEMANI Sound Team \"Dustup\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c4ddd6f3e9c6ec3f9def9f576953756f.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 10.2,
+    "3": 10.9
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000061": {
+   "title": "WELCOME TO MOTOWN PARK",
+   "artist": "OSTER project",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8f950b67d272657b39b068edd473d621.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000063": {
+   "title": "廻る季節のゆく先に",
+   "artist": "中島由貴",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cba9f5b7cfbce7f0a308281bc086210a.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 7,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000095": {
+   "title": "BEEF",
+   "artist": "BEMANI Sound Team \"牛\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d4b895b1514c372f94fbfeaf4f65e06c.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 7,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000101": {
+   "title": "Our Love",
+   "artist": "lapix",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1a3394a821b39d9b9c48a41f6a10ba03.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000111": {
+   "title": "最小三倍完全数",
+   "artist": "DJ TECHNORCH",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/662b30f11195e4175d7f89d5a4640889.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000113": {
+   "title": "toy boxer",
+   "artist": "BEMANI Sound Team \"S-C-U & SYUNN\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a0e6c9b43e9a65d01641f0669baa64f5.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 8,
+    "2": 9.5,
+    "3": 10.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000116": {
+   "title": "BLACK JACKAL",
+   "artist": "Akira Complex",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0b0885137d19f161c760c50302c87eed.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000122": {
+   "title": "スミスえかきうた",
+   "artist": "jubeat staff",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/0bbc4656bf7a6c02259a3f852db2241c.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000124": {
+   "title": "Hades Doll",
+   "artist": "BEMANI Sound Team \"Power Of Nature\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/00b4910c3f1a760a07b3c21cdbb09c37.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000128": {
+   "title": "Catapulted Arch",
+   "artist": "BEMANI Sound Team \"person09\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/df64e8866d6338e64175a16f83eba932.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000129": {
+   "title": "Surf on the Light",
+   "artist": "Tomoyuki Uchida",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/160b5e6925f4838df573b4d296110fdf.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 10
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000131": {
+   "title": "COSMIC SYMPHONY",
+   "artist": "OSTER project",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4d7aca7ef99ef5115135df2109203002.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000145": {
+   "title": "ビューティフル レシート",
+   "artist": "Lucky Vacuum",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d3171e67f886315de6a440fe873c1339.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000148": {
+   "title": "追憶のアラウカリア",
+   "artist": "Cororo",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/df4ea33acfdb3576f65b8272aa2f4a38.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000153": {
+   "title": "Brawl",
+   "artist": "東京アクティブNEETs",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/643ad59d068f4e163b29e5f3ac2e448b.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000154": {
+   "title": "激闘保安官！DEMPA撲滅大作戦",
+   "artist": "ARM × かたほとり ft. ななひら",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cbdbab3ec490eaaef73ebea3980abb9b.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000155": {
+   "title": "太陽の滴",
+   "artist": "CANVAS feat. Quimär",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b2d82e23c13608c8d9ed1a10125006de.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000157": {
+   "title": "No Rule Adventure",
+   "artist": "nora2r",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d9307b09672d01c0aa8b99ebe7251c96.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000158": {
+   "title": "Toy Robot Factory",
+   "artist": "MARON (IOSYS)",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/48e73c9f43d2840a4c788604126d4ab9.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000162": {
+   "title": "恋歌疾風！かるたクイーンいろは",
+   "artist": "ねこまんまチーム！",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/02ca52c448da2d74ac34224883f0388c.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000163": {
+   "title": "狂水一華",
+   "artist": "BEMANI Sound Team \"HuΣeR Vs. SYUNN\" feat.いちか",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6ab6b91938b9576d523143d686cbffc3.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000166": {
+   "title": "灼熱Beach Side Bunny",
+   "artist": "DJ Mass MAD Izm*",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/04d91f2187c7d1854c008715ce155b2b.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.6,
+    "3": 10.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000182": {
+   "title": "Come to Life",
+   "artist": "ARM (IOSYS) feat. Nicole Curry",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3cd90dab4e61a021c900d2ac240d4e46.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000185": {
+   "title": "Boomy and The Boost",
+   "artist": "Eagle",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9181430c385520e996a1178000b3cda8.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000189": {
+   "title": "斑咲花",
+   "artist": "mami,駄々子 by BEMANI Sound Team \"Akhuta Works\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2712ebb8c3050acc36c3f95bb3211eda.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000195": {
+   "title": "Triple Cross",
+   "artist": "BEMANI Sound Team \"dj TAKA & DJ YOSHITAKA & SYUNN\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9a429db471e398a6d9ffdee112b263d7.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000242": {
+   "title": "リカーシブ・ファンクション",
+   "artist": "OSTER project",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/29cb74dfd5c47082b6184104a700957e.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "90000243": {
+   "title": "Juicy",
+   "artist": "kors k Lovers DJ Yoshitaka",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1a36d0fec9775bb7358ab7f0d39f7d4a.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "90000254": {
+   "title": "ピアノ独奏無言歌 \"灰燼\"",
+   "artist": "BEMANI Sound Team \"Virkato Wakhmaninov\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e6fb1a14c69907f378ea13d896d45a86.png",
+   "gen": "festo",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000001": {
+   "title": "Dash Dash Groovy Rush!!!",
+   "artist": "GENESA MUSIC \"DeadEye\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/70ab03bde48516f5c6f7fda2f30365fb.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000002": {
+   "title": "Dim(t)ensions",
+   "artist": "GENESA MUSIC \"DynaSiren\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7e47f391ca7bc4999379f412c09771ba.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000003": {
+   "title": "ROM-ANTiC SYND-ROM",
+   "artist": "MYUKKE.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/efd33c20758d19db8298d8e7b4a9c54e.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000004": {
+   "title": "Iris",
+   "artist": "GENESA MUSIC \"Florist\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/61b0f8d53241fb5654b20dd0fcd35394.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000005": {
+   "title": "Crystal Awakening",
+   "artist": "GENESA MUSIC \"DynaSiren\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/67b66464280e780c126b0f297d397da8.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000006": {
+   "title": "Vania Mania",
+   "artist": "MYUKKE.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d675c6242c29cd2ba5f60cfdf3708e38.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000007": {
+   "title": "Obsession",
+   "artist": "GENESA MUSIC \"MoleQ\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d096f902dcf7417ec0fd7403adda40fe.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000008": {
+   "title": "Terminus",
+   "artist": "GENESA MUSIC \"CyanLotus\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fabdc83576647fee0b192963078d3657.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "990000009": {
+   "title": "House of Deceit",
+   "artist": "816ThreeNumbers",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1915e7ee1ad34b459334d3a1dc68e208.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000010": {
+   "title": "Into the forever abyss",
+   "artist": "GENESA MUSIC \"L'avant\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/fbf75951bb5bef029380751e48096d22.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "990000011": {
+   "title": "The Sapphire",
+   "artist": "GENESA MUSIC \"CyanLotus\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f6636857d6fe2f3359970b8ae0a70e8c.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "990000012": {
+   "title": "逆影 ~The Reversed Phantom~",
+   "artist": "GENESA MUSIC \"L'avant\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/192527b5b8fcde206dc89e169237ef11.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.2,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000013": {
+   "title": "AMRITA -不滅ノ花-",
+   "artist": "SOUND HOLIC feat. Nana Takahashi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9d479fca3dfbd50bb631af7fc0c61842.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000014": {
+   "title": "FUTURE is Dead",
+   "artist": "C-Show",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/556b422a3ed1208d2a2a0ae35a2f793c.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.5,
+    "3": 10.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000015": {
+   "title": "Emblem of the Moon",
+   "artist": "dj TAKA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6ca2af4abe14b8f0e8a14084fac70e30.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000016": {
+   "title": "火狐之舞",
+   "artist": "影虎。",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2f72ddc1911bc715aace69b75c57920b.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 9.3,
+    "3": 10.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000017": {
+   "title": "Épanouiss",
+   "artist": "GENESA MUSIC \"K9TIC\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5c06a4f2521286560682e122d5bc7dba.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000018": {
+   "title": "ENDGAME",
+   "artist": "Yuta Imai",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/967c93b9e27844f6953bcdf872836498.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000020": {
+   "title": "Your SOUL Is Mine",
+   "artist": "fZy",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/45ba659fbd82f416b73694a343c01f1b.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000023": {
+   "title": "Blue Bird feat. Kanae Asaba",
+   "artist": "Nhato",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6f7e234735aea7c443b1ef5d07bd0eef.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000024": {
+   "title": "Echoes of Sunfall",
+   "artist": "nora2r",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/de86ad2a2911e05a52a8ebbe8a174a0c.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000025": {
+   "title": "風詠之舞～カゼヨミノマイ",
+   "artist": "world sequence",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/75c711e0dca2ed3229646f99c659777f.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "990000027": {
+   "title": "Programmed Genom",
+   "artist": "kors k",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/65d745d4f6752a17c56a748616dee605.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000028": {
+   "title": "Deadman falling",
+   "artist": "猫叉Master",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7bc4e02e2e6ce9c1b950f3fa6e800c86.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000031": {
+   "title": "SUPERBALL",
+   "artist": "Yooh",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5b42fbc7025df52edcf1232ef92f8d6a.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000032": {
+   "title": "THRERROR",
+   "artist": "打打だいず",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a8790ee2ca248a64e9a648d9564d9b18.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 7,
+    "2": 10.2,
+    "3": 10.9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000033": {
+   "title": "Codex MyriaD",
+   "artist": "GENESA MUSIC \"#undef\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9c3a4a128e0f9b7ecc05c14611d8aa0f.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000034": {
+   "title": "REBEL",
+   "artist": "GENESA MUSIC \"MoleQ\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c28cdb18e43367c81866d5e784bf3b37.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000035": {
+   "title": "ORIENTAL MESIA",
+   "artist": "Power Of Nature",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/802948b6424e6e98dc317e2831d10fd4.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.3,
+    "3": 10.7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000038": {
+   "title": "Μοῦσα",
+   "artist": "ushiee",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e9d6c3a9a252a96fd3f7e20fd890f0ff.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.2,
+    "3": 10.2
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "990000039": {
+   "title": "Mirror Break",
+   "artist": "GENESA MUSIC \"Florist\"",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5733f91c9f2c28d534cc845f64fc95c9.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000041": {
+   "title": "Strange Flow",
+   "artist": "Sota Fujimori",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/07e1eb896992b14b001c5fab6c7e8604.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000042": {
+   "title": "Duration",
+   "artist": "佐野電磁",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/af4a13039348fb2b8d84b5f0f3ed21df.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000044": {
+   "title": "Dreaming",
+   "artist": "ゆよゆっぱ",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/55f59995bdc327d0a3dc0985c14886d0.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "990000046": {
+   "title": "with Uisce",
+   "artist": "bermei.inazawa",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1dd6f999d3c77d9d236e2250f284c5be.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000001": {
+   "title": "Fete of Fate",
+   "artist": "MYUKKE.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/bbd8432ec2e1ec78c3146d6b5fd28354.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000002": {
+   "title": "The Encounter Code -jubeat Edit-",
+   "artist": "technoplanet（from 华立电竞WEC2025）",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7857284e771ddd6aeb90fcdfb7865bd0.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000003": {
+   "title": "ln(guis·tics)-jubeat Edit-",
+   "artist": "Sephid（from 华立电竞WEC2025）",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/dbe156cf92713791c1759a6512e33471.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000004": {
+   "title": "Remnath-jubeat Edit-",
+   "artist": "ぺのれり（from 华立电竞WEC2025）",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7f3fe9e602b9b7c0656bc62b92ac52d1.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 9.4,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000005": {
+   "title": "Heracles",
+   "artist": "Yooh",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/17860a8075524c58b693a3a2ced355f9.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000006": {
+   "title": "Wildfire",
+   "artist": "USAO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/74e752ca586b477fe380a21626411225.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 10.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000007": {
+   "title": "Big Daddy",
+   "artist": "USAO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cfab4c262f9a383dfe901b5c5658c429.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000008": {
+   "title": "Conflict",
+   "artist": "siromaru&CRANKY",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/61a244bd42fc40425e6048ae1b4d085e.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 9.9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000009": {
+   "title": "HYPERBOUNCE",
+   "artist": "EBIMAYO",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/70e15076ddad3e218fb6e4f1bac5d486.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000010": {
+   "title": "Booby Trap",
+   "artist": "Yooh",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/aac7257e12103bd938c75a69e7b7d32b.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 10.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000011": {
+   "title": "PUPA",
+   "artist": "モリモリあつし",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/6fd3ca03eb253202ad5f1d19710f4a6d.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000012": {
+   "title": "Happy Traveling!!",
+   "artist": "黒魔",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/01dd69c4be4ba196e7252f298091fd7a.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000013": {
+   "title": "Siegfried",
+   "artist": "Juggernaut.",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/36d16790a5b07850bb99cf9159b92a32.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000014": {
+   "title": "Noiris",
+   "artist": "打打だいず feat. 月乃",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a8df2575e7071ce6fdf59c72f985d597.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000015": {
+   "title": "MAGENTA POTION",
+   "artist": "EmoCosine",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/16778e13fc03493aeb8ac84ffe90404d.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000016": {
+   "title": "Holy Knight",
+   "artist": "Yooh",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/53535d958fab8c8e705218339b4cd45e.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 8,
+    "3": 10
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000017": {
+   "title": "Road Hitta! (Feat.符白牙)",
+   "artist": "ZAWA",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/666f582051c150dc82931f9a1437ee55.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 8,
+    "3": 10
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000018": {
+   "title": "VIVID NIGHT",
+   "artist": "Wooden & SumaiLight",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/bebbe04ced3860ac6910d671548974ac.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000019": {
+   "title": "moon shadow",
+   "artist": "Z ClaxX & HoworD",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/73227e57acac21ebb20d92fc1e5443ee.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000020": {
+   "title": "INFINITE HYPERDRIVE",
+   "artist": "Srav3R & Kobaryo",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7802f41ced60581f2362649fb9eeea67.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 7,
+    "3": 9.5
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000021": {
+   "title": "IGNITE",
+   "artist": "USAO & Massive New Krew",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/52e4b54e44a1848e698c3ac84359548e.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000022": {
+   "title": "Hush (Feat.刘佳宜 Snow)",
+   "artist": "HJLL & HoworD",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c5a9a7cb68fec7ec442e619dbcff54e9.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000023": {
+   "title": "Ever U Want (Feat.符白牙)",
+   "artist": "Shiroi-Ice",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/31ed8548be309c7df583d11235a64441.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 9.2
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000024": {
+   "title": "Comet (Feat.符白牙)",
+   "artist": "CNHKSS",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a668e5ff7dd6b6768bd7081760d32b42.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000025": {
+   "title": "Celestial Axis",
+   "artist": "C1-02, Issues_Fan, 萝卜Liqi, Yorken",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1e1758a999eba6f719adda5786368879.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 5,
+    "2": 8,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000026": {
+   "title": "又一遍的歌",
+   "artist": "永雏塔菲",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/debc5efe163553a6b6494410ccfcf4cd.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000027": {
+   "title": "Break My Bones",
+   "artist": "Zekk",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f1f993fd726d89fc6b01a16797cef0db.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000028": {
+   "title": "RE!NCARN4T10N",
+   "artist": "xi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/42e495038746fcf311192e2778a33617.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 6,
+    "2": 9.1,
+    "3": 10.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "991000031": {
+   "title": "ABYSS MOTION 192.333",
+   "artist": "ariiol & 奏Sou",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/90b614d7dc6ab47607e956ecdb60231c.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 7,
+    "3": 9.4
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000001": {
+   "title": "初次见面",
+   "artist": "扭蛋姬",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/c035b6ff62546b2bef8fdb85ec10b123.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 6,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000002": {
+   "title": "袖手旁棺",
+   "artist": "扭蛋姬",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/44bf6f006d3e44247e6691936570b7e7.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000003": {
+   "title": "自电感应",
+   "artist": "慕星银",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/12567017d4d0b5f06fe7b292f326c9f4.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000005": {
+   "title": "本日の主役！",
+   "artist": "恋音契约",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5249b09979db32f9d51fbbf3b2c6f1f6.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 4,
+    "2": 6,
+    "3": 9.1
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000006": {
+   "title": "浮华谣",
+   "artist": "星云少女",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f578bbbcaa37c16527e9dd3d83c21dd4.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000007": {
+   "title": "ダダダ！大冒険の書",
+   "artist": "恋音契约",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a6fb741b203b4dcb550957942d809a41.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000008": {
+   "title": "夜樱",
+   "artist": "三无Marblue",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4a87c893d1844ae40d70cffb1b818016.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000009": {
+   "title": "天灯愿",
+   "artist": "TSH48",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ebf63cb6f1f4c00a5b1045e3a0e8cf7e.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "995000010": {
+   "title": "夏日晴海",
+   "artist": "三无Marblue & 易言",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ad98a9298f765aae7e4d47cd4606a771.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000011": {
+   "title": "扑通扑通",
+   "artist": "谢安然",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/62544027e29c67987cf74ed8c09be506.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000012": {
+   "title": "Crack On!!!",
+   "artist": "艾因Eine/七海Nana7mi/阿萨Aza/阿梓从小就很可爱/小可学妹",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/5bfb048f6d3f15ea8fae206deed4d81f.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000013": {
+   "title": "抓紧我的手",
+   "artist": "未名行星",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/e12ea0ec932845b94d07afcf7172dc13.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000014": {
+   "title": "离心记",
+   "artist": "未名行星",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ea764d8be34aaf7bdef92690d720a986.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000015": {
+   "title": "UwU Funk",
+   "artist": "Lunak",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b1117f19fe4782bce58c9734e7c9aa93.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000016": {
+   "title": "喔嘿！",
+   "artist": "阿萨Aza",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/7b3719f8ebbd824c8608e4a081fa28dc.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000017": {
+   "title": "安全地带",
+   "artist": "阿梓从小就很可爱",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/4ef23a5379cfe2934772870e48deca79.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000018": {
+   "title": "Lavish",
+   "artist": "七海Nana7mi/阿梓从小就很可爱",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/b775df9122d6f6eda6fba80cabee69f5.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000019": {
+   "title": "元气女孩",
+   "artist": "hanser/七海Nana7mi",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/2399f87f63f4edda3016ca7a9f281871.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000020": {
+   "title": "炽夏流光",
+   "artist": "VirtuaReal",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f99d2f087f7a8cbc02b3acf509927c1d.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000022": {
+   "title": "NO BATIDÃO",
+   "artist": "PROPHECY",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/d6ad02308b8e18f35888c2022db63710.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000023": {
+   "title": "Stay with me(Phonk)",
+   "artist": "Lunak",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/014f4cd7f6b6427fca690a838545be73.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000024": {
+   "title": "睡个好觉",
+   "artist": "周深",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/84e3cc1ad75007f5cac33c8e4276e943.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000025": {
+   "title": "折断玫瑰",
+   "artist": "张韶涵",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/48007777713f1f082623a67bfe163074.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000026": {
+   "title": "星光降落",
+   "artist": "陆雨萱（贝儿）",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3bb9fd4678e7bc7cda97dacb3f5a3db4.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000027": {
+   "title": "Deadend（活该）",
+   "artist": "Tyson Yoshi / 王嘉尔",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/3de6c5596d121e431ac67cee831722a3.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000028": {
+   "title": "TOOOOO BUSY",
+   "artist": "王霏霏",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/9b3bcfb0ad865e7cb9edbf473c31f04d.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "995000030": {
+   "title": "未来爱",
+   "artist": "林欣然",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/f3f449f1d7846b66cfc5cb99c33b7ef3.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000031": {
+   "title": "XZMHXDXH",
+   "artist": "方大同",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/519446d3248b5d6854c29046c6ab2870.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000032": {
+   "title": "Pretty",
+   "artist": "王鹤棣",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/961ea8474d96f40881411463572b41df.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 9
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000033": {
+   "title": "坏女孩",
+   "artist": "By2",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/465b87f71c1de03d4948616954bbc36c.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000034": {
+   "title": "午夜恰恰",
+   "artist": "邓典 / 刘至佳",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/1b55f8df2ea695b607b4e9f87db69efa.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000035": {
+   "title": "可见不可说",
+   "artist": "王秋实",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/904a577b886feb6f9a484c6d7fe17f78.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000036": {
+   "title": "下雨天",
+   "artist": "为歌而赞/A-Lin",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/ac8fc6d06ba2cf32515e49e59aba9716.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000039": {
+   "title": "kiss kiss shy shy",
+   "artist": "李要红",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8880f2f5f31bc5b302c24bc96a96db0c.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000041": {
+   "title": "危险温度",
+   "artist": "程思源/BlackTheDevil",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8818b493430f7ad7f4d6231098865f6b.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "995000042": {
+   "title": "悬溺",
+   "artist": "葛东琪",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/237ae52d0b4d7d0b3c5e23c2e17f5049.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000043": {
+   "title": "拜托拜托",
+   "artist": "王澳楠",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/44a0d6f4e2a6e1338fbb5ac4d1f914be.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 5,
+    "3": 7
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000046": {
+   "title": "蝶々~Break out~",
+   "artist": "祈Inory",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/24db8c3e5a3229de8f467a229bbfee88.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 6,
+    "3": 9.3
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000047": {
+   "title": "诀爱",
+   "artist": "詹雯婷",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/83e647d73e32f7a6f24d5d594cbf88a0.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 7
+   },
+   "isPlay": false,
+   "isCol": false
+  },
+  "995000048": {
+   "title": "零距离的思念",
+   "artist": "TINY7",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/74bf0ead72dd884171d62cf06c4246fa.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000049": {
+   "title": "锈",
+   "artist": "江辰",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/8402c7cccea542d7756117a525e873e0.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 3,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000053": {
+   "title": "末日香槟",
+   "artist": "扭蛋姬",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/535dde246dc233a0db5dcfeefa5f04c3.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 1,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000054": {
+   "title": "我爱你就像",
+   "artist": "李承铉",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cf9b0b05f7a7ef6d1a5d50830e34554e.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 6
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000055": {
+   "title": "太极",
+   "artist": "井胧/井迪",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/a8b7521da56f50c1031faf85252934b1.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 4,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  },
+  "995000065": {
+   "title": "不可能存在的女神",
+   "artist": "祈Inory",
+   "pic": "https://music-st.wahlap.net/wazone-jubeat/release/res_out/song/cf545a63ec8f218a2a4df8527e99f6f7.png",
+   "gen": "音乐魔方",
+   "diffs": [
+    1,
+    2,
+    3
+   ],
+   "lv": {
+    "1": 2,
+    "2": 5,
+    "3": 8
+   },
+   "isPlay": true,
+   "isCol": false
+  }
+ }
+}

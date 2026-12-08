@@ -69,7 +69,8 @@ try {
 
   // 1) 代码
   const topFiles = ['fetch.mjs', 'chart.mjs', 'poster.mjs', 'report.mjs', 'covers.mjs', 'radar.mjs', 'meta.mjs',
-    'README.md', 'run.command', 'run.bat', '.gitignore'];
+    'capture.mjs',   // 截包找分类（rating_info / COMMON·PICK UP 榜单）
+    'README.md', '使用说明.md', 'run.command', 'run.bat', '.gitignore'];
   for (const f of topFiles) {
     const src = path.join(HERE, f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stage, f));
@@ -77,6 +78,8 @@ try {
   fs.writeFileSync(path.join(stage, 'VERSION'), version + '\n');
   copyDir(path.join(HERE, 'lib'), path.join(stage, 'lib'));
   copyDir(path.join(HERE, 'scripts'), path.join(stage, 'scripts'));
+  // docs/ 里是口径与契约说明，出问题时要能对着查
+  if (fs.existsSync(path.join(HERE, 'docs'))) copyDir(path.join(HERE, 'docs'), path.join(stage, 'docs'));
   // 内嵌字体：不带的话产物会回落系统字体（能跑，但换机器字形就变了）
   if (fs.existsSync(path.join(HERE, 'assets'))) copyDir(path.join(HERE, 'assets'), path.join(stage, 'assets'));
 

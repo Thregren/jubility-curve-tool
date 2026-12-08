@@ -15,6 +15,7 @@ import { TOP_N, CUT_DATE, loadMeta, normalize, buildModel, DIFF_NAME } from './l
 import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
 import { loadPlayer } from './lib/player.mjs';
+import { themeList, themePaint } from './lib/report-themes.mjs';
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 if (nodeMajor < 20 || (nodeMajor === 20 && nodeMinor < 11)) {
@@ -27,26 +28,45 @@ const HERE = import.meta.dirname;
 const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
 const DATA = path.join(STATE_DIR, 'records.json');
 const OUT_DIR = path.join(HERE, 'out');
-const OUT_PNG = path.join(OUT_DIR, 'jubility-curve.png');
-const OUT_SVG = path.join(OUT_DIR, 'jubility-curve.svg');
 
 // ---------- 版式令牌 ----------
 const W = 2400;
 const PAD = 64;
-const INK = '#15223c';
-const INK2 = '#40506b';
-const INK3 = '#5c6d86';
-const RULE = '#d8e2f0';
-const GRID = '#e8eef8';
-const PAPER = '#ffffff';
-const BLUE = '#2855d9';
-const RUST = '#a65317';
-const GREEN = '#007963';
-const GOLD = '#86631d';
-const NAVY = '#101d38';
-const BG = '#edf2fa';
-const PICK = '#008578';
-const DIFF_COLOR = { 1: GREEN, 2: RUST, 3: BLUE };
+
+// 不带 --theme 时用这套浅色：数值与改造前逐字一致，README 里的图不会变。
+// 带 --theme 时改由 lib/report-themes.mjs 的 themePaint(id) 给出同名字段（见 applyPens）。
+const LIGHT_PENS = {
+  ink: '#15223c', ink2: '#40506b', ink3: '#5c6d86',
+  rule: '#d8e2f0', grid: '#e8eef8', paper: '#ffffff', bg: '#edf2fa',
+  accent: '#2855d9', pick: '#008578', rust: '#a65317', green: '#007963', gold: '#86631d',
+  // 顶部英雄区：深藏青底 + 近白字（主题化后依然强制深色，见 themePaint 里的 hero*）
+  heroStart: '#101d38', heroEnd: '#233e77', heroInk: '#ffffff',
+  heroSub: '#b7c8ea', heroSub2: '#cbd9f3', heroRule: '#627aa8', heroPos: '#a0f5dd',
+  avatarBg: '#2b4a86', avatarRing: '#8fa8d6',
+  trendA: '#a7c0ff', trendB: '#edf3ff', barMuted: '#b8cafa',
+  grades: ['#203993', '#405dd0', '#708cf3', '#a7bafa', '#dce5fc'],
+  heatEmpty: '#f0f3f9', heatRgb: '40,85,217', heatInk: '#ffffff',
+};
+
+// 画笔是模块级 let，渲染函数（T/LINE/RECT/PATH 和各 panel）在调用时才读它们，
+// 所以 --all-themes 只要换一套画笔再 render() 一遍，不用复制渲染管线。
+let INK, INK2, INK3, RULE, GRID, PAPER, BG, BLUE, PICK, RUST, GREEN, GOLD, NAVY;
+let HERO_END, HERO_INK, HERO_SUB, HERO_SUB2, HERO_RULE, HERO_POS, AVATAR_BG, AVATAR_RING;
+let TREND_A, TREND_B, BAR_MUTED, GRADES, HEAT_EMPTY, HEAT_RGB, HEAT_INK, DIFF_COLOR;
+
+function applyPens(p) {
+  INK = p.ink; INK2 = p.ink2; INK3 = p.ink3;
+  RULE = p.rule; GRID = p.grid; PAPER = p.paper; BG = p.bg;
+  BLUE = p.accent; PICK = p.pick; RUST = p.rust; GREEN = p.green; GOLD = p.gold;
+  NAVY = p.heroStart; HERO_END = p.heroEnd;
+  HERO_INK = p.heroInk; HERO_SUB = p.heroSub; HERO_SUB2 = p.heroSub2;
+  HERO_RULE = p.heroRule; HERO_POS = p.heroPos;
+  AVATAR_BG = p.avatarBg; AVATAR_RING = p.avatarRing;
+  TREND_A = p.trendA; TREND_B = p.trendB; BAR_MUTED = p.barMuted;
+  GRADES = p.grades; HEAT_EMPTY = p.heatEmpty; HEAT_RGB = p.heatRgb; HEAT_INK = p.heatInk;
+  DIFF_COLOR = { 1: GREEN, 2: RUST, 3: BLUE };
+}
+applyPens(LIGHT_PENS);
 const DIFF_SHORT = { 1: 'BASIC', 2: 'ADVANCED', 3: 'EXTREME' };
 // 无衬线统一走 lib/fonts.mjs 的 "YYJ Sans"（内嵌 Noto Sans CJK）：
 // 这样换机器、换系统版本，字形和字重都不变；assets/fonts/ 不在时自动回落系统字体。
@@ -131,18 +151,18 @@ function header(parts, model) {
   const player = model.player || {};
   const x = PAD + 38 + 78;
   parts.push(RECT(PAD, 46, W - PAD * 2, 174, { fill: 'url(#masthead)', rx: 26 }));
-  parts.push(CIRCLE(112, 116, 34, { fill: '#2b4a86', stroke: '#8fa8d6', sw: 1.5 }));
+  parts.push(CIRCLE(112, 116, 34, { fill: AVATAR_BG, stroke: AVATAR_RING, sw: 1.5 }));
   if (player.avatar) {
     parts.push('<image x="78" y="82" width="68" height="68" preserveAspectRatio="xMidYMid slice"'
       + ' href="' + player.avatar + '" clip-path="url(#avatar-clip)"/>');
-    parts.push('<circle cx="112" cy="116" r="34" fill="none" stroke="#8fa8d6" stroke-width="1.5"/>');
+    parts.push('<circle cx="112" cy="116" r="34" fill="none" stroke="' + AVATAR_RING + '" stroke-width="1.5"/>');
   } else {
-    parts.push(T(112, 126, player.initials || '街', { size: 26, weight: 700, fill: PAPER, anchor: 'middle' }));
+    parts.push(T(112, 126, player.initials || '街', { size: 26, weight: 700, fill: HERO_INK, anchor: 'middle' }));
   }
-  parts.push(T(x, 86, '音游街 / 音乐魔方', { size: 17, fill: '#b7c8ea', ls: 1 }));
-  if (player.name) parts.push(T(x, 124, player.name, { size: 27, weight: 700, fill: PAPER }));
-  parts.push(T(x, 172, '游玩与 jubility', { size: 40, weight: 700, fill: PAPER }));
-  parts.push(T(x, 206, first.date + ' — ' + last.date, { size: 17, fill: '#cbd9f3' }));
+  parts.push(T(x, 86, '音游街 / 音乐魔方', { size: 17, fill: HERO_SUB, ls: 1 }));
+  if (player.name) parts.push(T(x, 124, player.name, { size: 27, weight: 700, fill: HERO_INK }));
+  parts.push(T(x, 172, '游玩与 jubility', { size: 40, weight: 700, fill: HERO_INK }));
+  parts.push(T(x, 206, first.date + ' — ' + last.date, { size: 17, fill: HERO_SUB2 }));
 
   const metrics = [
     ['当前 best60', f1(last.total), '较首日 ' + (last.total >= first.total ? '+' : '') + f1(last.total - first.total)],
@@ -151,10 +171,10 @@ function header(parts, model) {
   ];
   metrics.forEach((metric, i) => {
     const col = 1050 + i * 425;
-    parts.push(LINE(col - 32, 84, col - 32, 182, { stroke: '#627aa8', opacity: 0.65 }));
-    parts.push(T(col, 97, metric[0], { size: 18, fill: '#cbd9f3' }));
-    parts.push(T(col, 154, metric[1], { size: 45, weight: 700, fill: PAPER }));
-    parts.push(T(col, 184, metric[2], { size: 17, fill: i === 0 ? '#a0f5dd' : '#cbd9f3' }));
+    parts.push(LINE(col - 32, 84, col - 32, 182, { stroke: HERO_RULE, opacity: 0.65 }));
+    parts.push(T(col, 97, metric[0], { size: 18, fill: HERO_SUB2 }));
+    parts.push(T(col, 154, metric[1], { size: 45, weight: 700, fill: HERO_INK }));
+    parts.push(T(col, 184, metric[2], { size: 17, fill: i === 0 ? HERO_POS : HERO_SUB2 }));
   });
 }
 
@@ -224,7 +244,7 @@ function panelMain(parts, model, { x0, x1, y0, y1, stripY0, stripY1 }) {
   parts.push(T(x0, stripY0 - 4, '每日游玩量', { size: 13, fill: INK3 }));
   daily.forEach((d, i) => {
     const h = (d.plays / maxPlays) * (stripY1 - stripY0);
-    parts.push(RECT(xAt(i) - bw / 2, stripY1 - h, bw, h, { fill: i === n - 1 ? BLUE : '#b8cafa', rx: 2 }));
+    parts.push(RECT(xAt(i) - bw / 2, stripY1 - h, bw, h, { fill: i === n - 1 ? BLUE : BAR_MUTED, rx: 2 }));
   });
   const labelCount = Math.min(n, 7);
   for (let i = 0; i < labelCount; i++) {
@@ -372,11 +392,11 @@ function panelEffort(parts, model, geo) {
 function panelGrades(parts, model, geo) {
   const { x0, x1, y0, y1 } = geo;
   const buckets = [
-    { key: 'EXC', label: 'EXC', test: (r) => r.sc >= 1000000, color: '#203993' },
-    { key: 'SSS', label: 'SSS', test: (r) => r.sc >= 980000, color: '#405dd0' },
-    { key: 'SS', label: 'SS', test: (r) => r.sc >= 950000, color: '#708cf3' },
-    { key: 'S', label: 'S', test: (r) => r.sc >= 900000, color: '#a7bafa' },
-    { key: 'A-', label: 'A 及以下', test: () => true, color: '#dce5fc' },
+    { key: 'EXC', label: 'EXC', test: (r) => r.sc >= 1000000, color: GRADES[0] },
+    { key: 'SSS', label: 'SSS', test: (r) => r.sc >= 980000, color: GRADES[1] },
+    { key: 'SS', label: 'SS', test: (r) => r.sc >= 950000, color: GRADES[2] },
+    { key: 'S', label: 'S', test: (r) => r.sc >= 900000, color: GRADES[3] },
+    { key: 'A-', label: 'A 及以下', test: () => true, color: GRADES[4] },
   ];
   const months = [...new Set(model.rows.map((r) => r.month))].sort();
   const stats = months.map((m) => {
@@ -443,10 +463,10 @@ function panelHeat(parts, model, geo) {
   parts.push(T(x0 - 60, y0 - 12, '一格是一小时里打的局数，颜色越深越多', { size: 12.5, fill: INK3 }));
 
   const shade = (v) => {
-    if (!v) return '#f0f3f9';
+    if (!v) return HEAT_EMPTY;
     const t = Math.pow(v / max, 0.65);
     const a = 0.12 + 0.78 * t;
-    return 'rgba(40,85,217,' + a.toFixed(3) + ')';
+    return 'rgba(' + HEAT_RGB + ',' + a.toFixed(3) + ')';
   };
   for (let d = 0; d < 7; d++) {
     // 用周一为一周之始（API 的 dow 是 0=周日）
@@ -455,7 +475,7 @@ function panelHeat(parts, model, geo) {
       const v = grid[dow][h];
       parts.push(RECT(x0 + h * cw, y0 + d * ch, cw - 3, ch - 3, { fill: shade(v), rx: 4 }));
       if (v === max) {
-        parts.push(T(x0 + h * cw + cw / 2 - 1, y0 + d * ch + ch / 2 + 4, String(v), { size: 11, weight: 700, fill: '#fff', anchor: 'middle' }));
+        parts.push(T(x0 + h * cw + cw / 2 - 1, y0 + d * ch + ch / 2 + 4, String(v), { size: 11, weight: 700, fill: HEAT_INK, anchor: 'middle' }));
       }
     }
     parts.push(T(x0 - 10, y0 + d * ch + ch / 2 + 4, '周' + dayNames[d], { size: 11.5, fill: INK3, anchor: 'end' }));
@@ -637,8 +657,8 @@ function render(model) {
   const tableRows = Math.min(8, model.dayModel.daily.length);
   const H = tableTop + 110 + tableRows * 35 + 64;
   const parts = [
-    '<defs><linearGradient id="masthead"><stop stop-color="' + NAVY + '"/><stop offset="1" stop-color="#233e77"/></linearGradient>'
-      + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#a7c0ff" stop-opacity=".66"/><stop offset="1" stop-color="#edf3ff" stop-opacity=".3"/></linearGradient>'
+    '<defs><linearGradient id="masthead"><stop stop-color="' + NAVY + '"/><stop offset="1" stop-color="' + HERO_END + '"/></linearGradient>'
+      + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="' + TREND_A + '" stop-opacity=".66"/><stop offset="1" stop-color="' + TREND_B + '" stop-opacity=".3"/></linearGradient>'
       + '<clipPath id="avatar-clip"><circle cx="112" cy="116" r="34"/></clipPath></defs>',
     RECT(0, 0, W, H, { fill: BG }),
   ];
@@ -667,7 +687,9 @@ function render(model) {
   card(PAD, tableTop, 2272, 110 + tableRows * 35);
   panelTable(parts, model, { x0: 100, x1: 2300, y0: tableTop + 76 });
 
-  parts.push(T(PAD, H - 25, '音游街游玩记录快照 · 日期按 UTC+8 · 榜池各取前 30 张谱面', { size: 16, fill: INK3 }));
+  parts.push(T(PAD, H - 25, '音游街游玩记录快照 · 日期按 UTC+8 · 榜池各取前 30 张谱面 · 生成 '
+    + new Date().toLocaleString('zh-CN', { hour12: false }) + ' · 最后游玩 '
+    + model.dayModel.daily.at(-1).date, { size: 16, fill: INK3 }));
   const drawing = parts.join('\n');
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H
     + '" font-family="' + SANS + '">' + svgFontStyle(drawing) + drawing + '</svg>';
@@ -691,35 +713,86 @@ function loadModel(dataFile) {
   return m;
 }
 
-function main() {
-  const argv = process.argv.slice(2);
-  const di = argv.indexOf('--data');
-  const dataFile = di >= 0 && argv[di + 1] ? argv[di + 1] : DATA;
-  const svgOnly = argv.includes('--svg-only');
+const THEME_IDS = themeList().map((t) => t.id);
+const USAGE = [
+  '用法：node chart.mjs [--theme <id> | --all-themes] [--out <目录>] [--data <快照>] [--svg-only]',
+  '',
+  '  --theme <id>    按主题重绘，输出 out/jubility-curve-<id>.png|svg',
+  '  --all-themes    ' + THEME_IDS.length + ' 套主题各出一遍，文件名同上',
+  '  --out <目录>    输出目录（默认 out/）',
+  '  --data <快照>   换一份数据快照',
+  '  --svg-only      只出 SVG，不截 PNG',
+  '',
+  '不带 --theme 时输出 out/jubility-curve.png|svg，配色是原来的浅色。',
+  '可选主题：' + THEME_IDS.join(' / '),
+].join('\n');
 
-  const model = loadModel(dataFile);
+function failTheme(id) {
+  console.error('未知主题：' + (id || '（空）'));
+  console.error('可选主题：' + THEME_IDS.join(' / '));
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const o = { data: DATA, out: OUT_DIR, theme: '', allThemes: false, svgOnly: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--data') o.data = argv[++i] || o.data;
+    else if (a.startsWith('--data=')) o.data = a.slice(7);
+    else if (a === '--out') o.out = argv[++i] || o.out;
+    else if (a.startsWith('--out=')) o.out = a.slice(6);
+    else if (a === '--theme') { o.theme = argv[++i] || ''; if (!o.theme) failTheme(''); }
+    else if (a.startsWith('--theme=')) { o.theme = a.slice(8); if (!o.theme) failTheme(''); }
+    else if (a === '--all-themes') o.allThemes = true;
+    else if (a === '--svg-only') o.svgOnly = true;
+    else if (a === '--help' || a === '-h') { console.log(USAGE); process.exit(0); }
+    else { console.error('未知参数：' + a + '\n\n' + USAGE); process.exit(2); }
+  }
+  if (o.theme && !THEME_IDS.includes(o.theme)) failTheme(o.theme);
+  if (o.theme && o.allThemes) { console.error('--theme 和 --all-themes 只能用其中一个。'); process.exit(2); }
+  return o;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const model = loadModel(opts.data);
   const { daily } = model.dayModel;
   if (!daily.length) { console.error('没有可绘制的数据点'); process.exit(1); }
 
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  const { svg, width, height } = render(model);
-  fs.writeFileSync(OUT_SVG, svg);
-  const totals = daily.map((d) => d.total);
-  const brief = '天数 ' + daily.length + '，终值 ' + f1(totals[daily.length - 1]) + '，门槛 ' + f1(daily[daily.length - 1].cutoff)
-    + (model.delay.n ? '，延迟 ' + f1(model.delay.avg) + 'ms（' + model.delay.n + ' 局）' : '，无延迟数据');
-  console.log('SVG：' + OUT_SVG + '（' + width + '×' + height + '）');
-  if (svgOnly) { console.log(brief); return; }
+  const outDir = path.resolve(opts.out);
+  fs.mkdirSync(outDir, { recursive: true });
+  // 一条渲染管线跑 N 遍：'' = 不带主题（原来的浅色），其余是 themePaint 出来的画笔。
+  const targets = opts.allThemes ? THEME_IDS : [opts.theme];
+  let brief = '';
+  let failures = 0;
+  for (const id of targets) {
+    applyPens(id ? themePaint(id) : LIGHT_PENS);
+    const { svg, width, height } = render(model);
+    const base = path.join(outDir, id ? 'jubility-curve-' + id : 'jubility-curve');
+    const svgPath = base + '.svg';
+    const pngPath = base + '.png';
+    fs.writeFileSync(svgPath, svg);
+    const totals = daily.map((d) => d.total);
+    brief = '天数 ' + daily.length + '，终值 ' + f1(totals[daily.length - 1]) + '，门槛 ' + f1(daily[daily.length - 1].cutoff)
+      + (model.delay.n ? '，延迟 ' + f1(model.delay.avg) + 'ms（' + model.delay.n + ' 局）' : '，无延迟数据');
+    console.log('SVG：' + svgPath + '（' + width + '×' + height + '）' + (id ? '　主题 ' + id : ''));
+    if (opts.svgOnly) continue;
 
-  const r = shoot(svg, { width, height, pngPath: OUT_PNG, scale: 2, fontFamily: SANS });
-  if (!r.ok) {
-    console.error('截图没生成。装个 Chrome/Edge 再跑，或 node chart.mjs --svg-only 只出 SVG。');
-    process.exit(1);
+    const r = shoot(svg, { width, height, pngPath, scale: 2, fontFamily: SANS });
+    if (!r.ok) {
+      console.error('截图没生成。装个 Chrome/Edge 再跑，或 node chart.mjs --svg-only 只出 SVG。');
+      failures++;
+      continue;
+    }
+    console.log('已生成：' + pngPath + '（' + r.via + '，' + (r.size ? r.size.width + '×' + r.size.height : '?') + '）');
   }
-  console.log('已生成：' + OUT_PNG + '（' + r.via + '，' + (r.size ? r.size.width + '×' + r.size.height : '?') + '）');
-  const f = fontSummary();
-  console.log('字体：' + (f.ok
-    ? '内嵌 YYJ Sans（' + f.faces + ' 个 WOFF2，' + (f.bytes / 1024).toFixed(0) + ' KB）'
-    : '系统字体（' + f.reason + '）'));
+  if (failures) process.exit(1);
+  if (!opts.svgOnly) {
+    const f = fontSummary();
+    console.log('字体：' + (f.ok
+      ? '内嵌 YYJ Sans（' + f.faces + ' 个 WOFF2，' + (f.bytes / 1024).toFixed(0) + ' KB）'
+      : '系统字体（' + f.reason + '）'));
+  }
   console.log(brief);
 }
 

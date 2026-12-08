@@ -1,25 +1,29 @@
 // 音游街 / 音乐魔方 曲绘（封面大图）下载器
 //
 // 封面地址从哪来：抓取时每条 `play_record_detail` 的响应里都有 `musicDetail.pic`，
-// fetch.mjs 已经把它写进 data/records.json 的 `pic` 字段。这个脚本只做两件事：
+// fetch.mjs 已经把它写进 data/records.json 的 `pic` 字段。这个脚本负责：
 //   1. 按 sid 去重、整理成清单（曲名/作者/世代/封面地址）
-//   2. 把图下到 covers/ 下（music-st.wahlap.net 是公开的，不需要 token）
+//   2. 调 lib/covers.mjs 把原图下到 covers/by-id/，顺手出 96px JPEG 缩略图（covers/thumb/）
+//      并写 manifest.json / thumbs.json
+//   3. 保持人看的副本 `covers/<曲名> [<sid>].png`、INDEX.md、pics.json 等老行为
 //
 // 用法：
-//   node covers.mjs                    下载快照里出现过的所有曲目的封面
-//   node covers.mjs --only 音乐魔方     只下某个世代（gen）的，按 data/songs-meta.json 分类
-//   node covers.mjs --list             只打印清单，不下载
-//   node covers.mjs --out <目录>       换个输出目录
-//   node covers.mjs --force            已存在也重下
-//   node covers.mjs --harvest 180      边浏览边收集：临时接管系统代理，你在微信里翻一遍
-//                                      音乐魔方的曲目列表，把没玩过的曲子的封面地址也收下来
+//   node covers.mjs                     下载快照里出现过的所有曲目的封面 + 缩略图
+//   node covers.mjs --only 音乐魔方      只下某个世代（gen）的，按 data/songs-meta.json 分类
+//   node covers.mjs --thumbs-only       只补缩略图，不下载原图（改了缩略图参数时用）
+//   node covers.mjs --list              只打印清单，不下载
+//   node covers.mjs --out <目录>         换个输出目录
+//   node covers.mjs --force             已存在也重下 / 重出缩略图
+//   node covers.mjs --harvest 180       边浏览边收集：临时接管系统代理，你在微信里翻一遍
+//                                       音乐魔方的曲目列表，把没玩过的曲子的封面地址也收下来，
+//                                       同时把每条响应正文追加写进 data/capture-harvest/<时间>.ndjson
 //
 // 注意：只能覆盖「你玩过」的曲子（快照里没有的曲目就没有 pic）。
 // 想凑齐整个音乐魔方曲库，需要在微信里翻一遍曲目列表让小程序把列表拉下来（见 README）。
 import fs from 'node:fs';
 import path from 'node:path';
-import https from 'node:https';
 import crypto from 'node:crypto';
+import { COVER_DIR, appendCaptureLine, syncCovers } from './lib/covers.mjs';
 
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
 if (nodeMajor < 20 || (nodeMajor === 20 && nodeMinor < 11)) {
@@ -30,9 +34,16 @@ if (nodeMajor < 20 || (nodeMajor === 20 && nodeMinor < 11)) {
 const HERE = import.meta.dirname;
 const RECORDS = path.join(HERE, 'data', 'records.json');
 const SONGS_META = path.join(HERE, 'data', 'songs-meta.json');
+// harvest 收来的 sid → {pic,name,artist}（老路径，保持 covers/pics.json 不变）
+const PIC_CACHE = path.join(COVER_DIR, 'pics.json');
+// harvest 的完整响应正文（一行一条 ndjson），主控靠它找分类字段
+const CAPTURE_DIR = path.join(HERE, 'data', 'capture-harvest');
 
 function parseArgs(argv) {
-  const o = { out: path.join(HERE, 'covers'), only: '', list: false, force: false, concurrency: 3, harvest: 0, gen: '', dumpRaw: false, index: false };
+  const o = {
+    out: COVER_DIR, only: '', list: false, force: false, concurrency: 6,
+    harvest: 0, gen: '', dumpRaw: false, index: false, thumbsOnly: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const eq = a.indexOf('=');
@@ -49,11 +60,12 @@ function parseArgs(argv) {
       case '--only': o.only = val(); break;
       case '--list': o.list = true; break;
       case '--force': o.force = true; break;
-      case '--concurrency': o.concurrency = Math.max(1, Math.min(8, Number(val()) || 3)); break;
+      case '--concurrency': o.concurrency = Math.max(1, Math.min(16, Number(val()) || 6)); break;
       case '--harvest': o.harvest = Number(val()) || 180; break;
       case '--gen': o.gen = val(); break;
       case '--dump-raw': o.dumpRaw = true; break;
       case '--index': o.index = true; break;
+      case '--thumbs-only': o.thumbsOnly = true; break;
       case '--help': case '-h': o.help = true; break;
       default:
         if (a.startsWith('--')) throw new Error('不认识的参数：' + a + '（--help 看用法）');
@@ -67,12 +79,14 @@ function printHelp() {
     '用法：node covers.mjs [选项]',
     '',
     '  --only <世代>       只处理这个世代（按 data/songs-meta.json 的 gen，如 音乐魔方 / Ave. / festo）',
+    '  --thumbs-only       只补缩略图（covers/thumb/<sid>.jpg），不下载原图',
     '  --list              只打印清单，不下载',
     '  --out <目录>        输出目录（默认 ./covers）',
-    '  --force             已存在也重新下载',
-    '  --concurrency <n>   并发数（默认 3）',
+    '  --force             已存在也重新下载 / 重出缩略图',
+    '  --concurrency <n>   并发数（默认 6，上限 16）',
     '  --harvest <秒>      边浏览边收集：临时接管系统代理，让你在微信里翻曲目列表，',
-    '                      把快照里没有的曲子的封面地址也收下来（默认 180 秒）',
+    '                      把快照里没有的曲子的封面地址也收下来（默认 180 秒），',
+    '                      同时把每条响应正文追加写进 data/capture-harvest/<时间>.ndjson',
     '  --gen <版本名>      给这一次收集到的曲子打版本标签（音乐魔方/festo/Qubell/…），',
     '                      落进 covers/pics.json 的 gen 字段，并按版本分目录',
     '  --dump-raw          把拦截到的 JSON 原文存到 covers/raw/（分析接口用）',
@@ -92,7 +106,6 @@ function safeName(s) {
     .slice(0, 80);
 }
 
-const PIC_CACHE = path.join(HERE, 'covers', 'pics.json');
 let harvestStop = false;   // 收到 SIGINT/SIGTERM 时置位，让收集循环优雅收尾
 
 function loadPicCache() {
@@ -102,7 +115,9 @@ function loadPicCache() {
 function savePicCache(map) {
   try {
     fs.mkdirSync(path.dirname(PIC_CACHE), { recursive: true });
-    fs.writeFileSync(PIC_CACHE, JSON.stringify(map, null, 1));
+    const tmp = PIC_CACHE + '.' + process.pid + '.part';
+    fs.writeFileSync(tmp, JSON.stringify(map, null, 1));
+    fs.renameSync(tmp, PIC_CACHE);
   } catch {}
 }
 
@@ -114,7 +129,14 @@ function loadMeta() {
   }
 }
 
-// 边浏览边收集：接管系统代理 + 起 MITM，把小程序响应里所有「songId + pic」抠出来
+function stampNow(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' +
+    p(d.getHours()) + '-' + p(d.getMinutes()) + '-' + p(d.getSeconds());
+}
+
+// 边浏览边收集：接管系统代理 + 起 MITM，把小程序响应里所有「songId + pic」抠出来，
+// 并把每条响应正文追加写进 data/capture-harvest/<时间>.ndjson（一行一条）。
 async function harvest(seconds, harvestOpts = {}) {
   const { createSysProxy } = await import('./lib/sysproxy.mjs');
   const { MitmProxy } = await import('./lib/proxy.mjs');
@@ -154,6 +176,34 @@ async function harvest(seconds, harvestOpts = {}) {
     walk(obj);
   };
 
+  // 截包正文：追加写，一行一条（{at,host,url,status,action,len,text}）
+  const captureFile = path.join(CAPTURE_DIR, stampNow() + '.ndjson');
+  let captureCount = 0;
+  let captureBytes = 0;
+  let bigWarned = false;
+  const capture = (e) => {
+    if (typeof e.text !== 'string' || !e.text) return;
+    if (e.text.length > 32 * 1024 * 1024) {
+      if (!bigWarned) { bigWarned = true; console.warn('  !! 有一条响应超过 32 MB，跳过截包正文'); }
+      return;
+    }
+    const url = e.host ? 'https://' + e.host + (e.url || '') : String(e.url || '');
+    try {
+      captureBytes += appendCaptureLine(captureFile, {
+        at: new Date().toISOString(),
+        host: e.host || '',
+        url,
+        status: e.status ?? 0,
+        action: e.action || '',
+        len: e.text.length,
+        text: e.text,
+      });
+      captureCount++;
+    } catch (err) {
+      if (!bigWarned) { bigWarned = true; console.warn('  !! 截包正文写盘失败：' + err.message); }
+    }
+  };
+
   const proxy = createSysProxy({
     mode: 'pac', mitmPort: 8899, pacPort: 45931, upstream: null,
     backupFile: path.join(HERE, 'data', '.sysproxy-backup.json'),
@@ -161,6 +211,7 @@ async function harvest(seconds, harvestOpts = {}) {
   const mitm = new MitmProxy({ port: 8899, certDir: path.join(HERE, 'certs'), upstream: null });
   mitm.on('body', (e) => {
     if (!e.text) return;
+    capture(e);
     if (e.text.includes('res_out/song/')) scan(e.text);
     dump(e.text);
   });
@@ -178,8 +229,8 @@ async function harvest(seconds, harvestOpts = {}) {
     if (!found.size) return;
     const cache = loadPicCache();
     for (const f of found.values()) {
-        cache[f.sid] = { pic: f.pic, name: f.name, artist: f.artist, gen: f.gen || (cache[f.sid] && cache[f.sid].gen) || '' };
-      }
+      cache[f.sid] = { pic: f.pic, name: f.name, artist: f.artist, gen: f.gen || (cache[f.sid] && cache[f.sid].gen) || '' };
+    }
     savePicCache(cache);
   };
   const onSignal = () => { harvestStop = true; };
@@ -201,7 +252,7 @@ async function harvest(seconds, harvestOpts = {}) {
       if (now - lastReport > 10000) {
         lastReport = now;
         const m99 = [...found.keys()].filter((s) => /^99/.test(s)).length;
-        console.log('  已收集 ' + found.size + ' 首（99 段 ' + m99 + ' 首）· 还可收集 ' +
+        console.log('  已收集 ' + found.size + ' 首（99 段 ' + m99 + ' 首）· 截包 ' + captureCount + ' 条 · 还可收集 ' +
           Math.max(0, Math.round((seconds * 1000 - (now - t0)) / 1000)) + ' 秒');
       }
     }
@@ -211,6 +262,10 @@ async function harvest(seconds, harvestOpts = {}) {
     process.off('SIGTERM', onSignal);
     flush();
     await stop();
+    if (captureCount) {
+      console.log('  截包正文：' + path.relative(HERE, captureFile) + '（' + captureCount + ' 条 / ' +
+        (captureBytes / 1048576).toFixed(1) + ' MB，追加写）');
+    }
   }
   console.log('  收集到 ' + found.size + ' 首曲目的封面地址');
   return found;
@@ -271,38 +326,6 @@ function collect() {
   return { out, noPic };
 }
 
-function fetchImage(url, dest, tries = 3) {
-  return new Promise((resolve, reject) => {
-    const attempt = (left) => {
-      const req = https.get(url, { timeout: 30000 }, (res) => {
-        if (res.statusCode && res.statusCode >= 400) {
-          res.resume();
-          return left > 1 ? setTimeout(() => attempt(left - 1), 500) : reject(new Error('HTTP ' + res.statusCode));
-        }
-        const tmp = dest + '.part';
-        const ws = fs.createWriteStream(tmp);
-        res.pipe(ws);
-        ws.on('finish', () => {
-          ws.close(() => {
-            try {
-              fs.renameSync(tmp, dest);
-              resolve(fs.statSync(dest).size);
-            } catch (e) { reject(e); }
-          });
-        });
-        ws.on('error', reject);
-        res.on('error', reject);
-      });
-      req.on('timeout', () => req.destroy(new Error('TIMEOUT')));
-      req.on('error', (e) => {
-        if (left > 1) setTimeout(() => attempt(left - 1), 500);
-        else reject(e);
-      });
-    };
-    attempt(tries);
-  });
-}
-
 // 读 PNG 的 IHDR 直接拿宽高，省得为 400 多张图反复起 sips
 function pngSize(file) {
   try {
@@ -319,12 +342,27 @@ function mdCell(s) {
   return String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
 }
 
+// 人看的副本文件名：`<曲名> [<sid>].png`
+function humanName(x) {
+  const base = x.title ? x.title + ' [' + x.sid + ']' : String(x.sid);
+  return safeName(base) + '.png';
+}
+
 // 清单条目 → 磁盘上的文件名（没有对应文件就返回空）
-function fileOf(x, outDir = path.join(HERE, 'covers')) {
-  const ext = x.pic ? (path.extname(new URL(x.pic).pathname) || '.png').toLowerCase() : '.png';
-  const base = x.title ? x.title + ' [' + x.sid + ']' : x.sid;
-  const name = safeName(base) + ext;
+function fileOf(x, outDir = COVER_DIR) {
+  const name = humanName(x);
   return fs.existsSync(path.join(outDir, name)) ? name : '';
+}
+
+// 硬链接优先（不额外占空间），跨盘/权限不行就复制
+function linkOrCopy(src, dst) {
+  if (fs.existsSync(dst)) return 'exists';
+  try {
+    fs.linkSync(src, dst);
+    return 'link';
+  } catch {
+    try { fs.copyFileSync(src, dst); return 'copy'; } catch { return 'fail'; }
+  }
 }
 
 function writeIndexMd(list, outDir) {
@@ -353,7 +391,8 @@ function writeIndexMd(list, outDir) {
   lines.push('');
   lines.push('按版本（小程序的曲目列表 tab）分组，每首列出 **songId / 曲名 / 作者 / 原图尺寸 / 文件**。');
   lines.push('');
-  lines.push('由 `node covers.mjs --index` 生成（每次下载后会自动重建）。');
+  lines.push('由 `node covers.mjs --index` 生成（每次下载后会自动重建）。原图在 `by-id/<sid>.png`，');
+  lines.push('96px JPEG 缩略图在 `thumb/<sid>.jpg`（清单见 `thumbs.json`）。');
   lines.push('');
   const total = list.length;
   const withFile = list.filter((x) => x.file).length;
@@ -437,66 +476,86 @@ async function main() {
     process.exit(1);
   }
   const downloadable = picked.filter((s) => s.pic);
-  console.log('曲目 ' + picked.length + ' 首（其中 ' + downloadable.length + ' 首有封面地址）' +
-    (noPic ? '；快照里有 ' + noPic + ' 首没记录到封面地址（老快照？重跑 fetch.mjs 即可）' : ''));
 
   if (opts.index && !opts.list) {
-    const r = writeIndexMd(all.map((x) => Object.assign({}, x, { file: fileOf(x) })), opts.out);
+    fs.mkdirSync(opts.out, { recursive: true });
+    const r = writeIndexMd(picked.map((x) => Object.assign({}, x, { file: fileOf(x, opts.out) })), opts.out);
     console.log('索引：' + r.file + '（' + r.total + ' 首 / ' + r.gens + ' 个版本）');
     return;
   }
   if (opts.list) {
+    console.log('曲目 ' + picked.length + ' 首（其中 ' + downloadable.length + ' 首有封面地址）' +
+      (noPic ? '；快照里有 ' + noPic + ' 首没记录到封面地址（老快照？重跑 fetch.mjs 即可）' : ''));
     for (const s of picked) {
-      console.log('  ' + s.sid.padEnd(10) + (s.gen || '-').padEnd(8) + (s.pic ? '✓ ' : '✗ ') + s.title + (s.artist ? ' / ' + s.artist : ''));
+      const t = path.join(opts.out, 'thumb', s.sid + '.jpg');
+      console.log('  ' + s.sid.padEnd(10) + (s.gen || '-').padEnd(8) + (s.pic ? '✓ ' : '✗ ') +
+        (fs.existsSync(t) ? '▣ ' : '□ ') + s.title + (s.artist ? ' / ' + s.artist : ''));
     }
     return;
   }
 
-  fs.mkdirSync(opts.out, { recursive: true });
-  const manifest = [];
-  let done = 0, skipped = 0, failed = 0, bytes = 0;
-  const queue = downloadable.slice();
-  const worker = async () => {
-    while (queue.length) {
-      const s = queue.shift();
-      const ext = (path.extname(new URL(s.pic).pathname) || '.png').toLowerCase();
-      const base = s.title ? s.title + ' [' + s.sid + ']' : s.sid;
-      const file = path.join(opts.out, safeName(base) + ext);
-      let size = 0;
-      try {
-        if (!opts.force && fs.existsSync(file) && fs.statSync(file).size > 1024) {
-          size = fs.statSync(file).size;
-          skipped++;
-        } else {
-          size = await fetchImage(s.pic, file);
-          done++;
-          bytes += size;
-        }
-        manifest.push(Object.assign({}, s, { file: path.basename(file), bytes: size }));
-      } catch (e) {
-        failed++;
-        console.warn('  !! ' + s.title + '（' + s.sid + '）下载失败：' + e.message);
-      }
-      if ((done + skipped) % 50 === 0) console.log('  进度 ' + (done + skipped) + '/' + downloadable.length);
-      await sleep(80);
-    }
-  };
-  await Promise.all(Array.from({ length: opts.concurrency }, worker));
+  console.log('曲目 ' + picked.length + ' 首（其中 ' + downloadable.length + ' 首有封面地址）' +
+    (noPic ? '；快照里有 ' + noPic + ' 首没记录到封面地址（老快照？重跑 fetch.mjs 即可）' : ''));
 
-  // 清单也带上没下载的（没封面地址的）曲目，方便以后补齐
-  const missing = picked.filter((s) => !s.pic).map((s) => ({ sid: s.sid, title: s.title, artist: s.artist, gen: s.gen, pic: '' }));
-  fs.writeFileSync(path.join(opts.out, 'manifest.json'), JSON.stringify(manifest.concat(missing), null, 1));
+  // 下载 + 缩略图 + 清单，全部交给 lib/covers.mjs（唯一实现）
+  const pics = {};
+  for (const s of picked) {
+    pics[s.sid] = {
+      pic: s.pic, title: s.title, artist: s.artist,
+      gen: s.gen, unlock: s.unlock, diffs: s.diffs,
+    };
+  }
+  const onProgress = (p) => {
+    if (!p || !p.total) return;
+    if (p.done % 25 !== 0 && p.done !== p.total) return;
+    const head = opts.thumbsOnly ? '缩略图' : '封面';
+    const extra = p.bytes ? '  ' + (p.bytes / 1048576).toFixed(1) + ' MB' : '';
+    const parts = opts.thumbsOnly
+      ? ['原图 ' + p.skipped]
+      : ['下载 ' + (p.ok - p.skipped), '跳过 ' + p.skipped];
+    console.log('  ' + head + ' ' + p.done + '/' + p.total + '  ' + parts.join('  ') +
+      '  失败 ' + p.failed + extra);
+  };
+  const res = await syncCovers({
+    pics,
+    meta: loadMeta(),
+    concurrency: opts.concurrency,
+    force: opts.force,
+    thumbsOnly: opts.thumbsOnly,
+    dir: opts.out,
+    onProgress,
+    log: (m) => console.warn('  ' + m),
+  });
 
   console.log('');
-  console.log('新下载 ' + done + ' 张，跳过已存在 ' + skipped + ' 张，失败 ' + failed + ' 张' +
-    (bytes ? '，共 ' + (bytes / 1048576).toFixed(1) + ' MB' : ''));
-  console.log('输出目录：' + opts.out);
+  if (opts.thumbsOnly) {
+    console.log('缩略图：新生成 ' + res.thumbs + '，无缩略图 ' + res.missing.length + '，缺原图 ' + res.failed);
+  } else {
+    console.log('封面：新下载 ' + res.downloaded + '，跳过已存在 ' + res.skipped + '，失败 ' + res.failed +
+      (res.bytes ? '，共 ' + (res.bytes / 1048576).toFixed(1) + ' MB' : ''));
+    console.log('缩略图：新生成 ' + res.thumbs + '，无缩略图 ' + res.missing.length);
+  }
+  if (res.missing.length) {
+    const head = res.missing.slice(0, 8).join('、');
+    console.log('  没有缩略图的曲目：' + head + (res.missing.length > 8 ? ' 等 ' + res.missing.length + ' 首' : ''));
+  }
   console.log('清单：' + path.join(opts.out, 'manifest.json'));
-  const idx = writeIndexMd(manifest.concat(missing).map((x) => Object.assign({}, x, { file: x.file || fileOf(x) })), opts.out);
-  console.log('索引：' + idx.file + '（' + idx.total + ' 首 / ' + idx.gens + ' 个版本）');
-  // 按版本分目录（硬链接，不额外占空间）
+  console.log('缩略图索引：' + path.join(opts.out, 'thumbs.json'));
+
+  if (opts.thumbsOnly) return;
+
+  // 人看的副本（硬链接，不额外占空间）+ 按版本分目录 + INDEX.md
+  const bySid = new Map(res.manifest.map((e) => [String(e.sid), e]));
+  const humans = [];
+  for (const s of picked) {
+    const e = bySid.get(s.sid);
+    const src = e && e.file ? path.join(opts.out, e.file) : '';
+    const name = humanName(s);
+    if (src && fs.existsSync(src)) linkOrCopy(src, path.join(opts.out, name));
+    humans.push(Object.assign({}, s, { file: fs.existsSync(path.join(opts.out, name)) ? name : '' }));
+  }
   const byGen = new Map();
-  for (const x of manifest) {
+  for (const x of humans) {
     if (!x.file) continue;
     const key = x.gen || '_未标版本';
     if (!byGen.has(key)) byGen.set(key, []);
@@ -506,17 +565,19 @@ async function main() {
     const dir = path.join(opts.out, safeName(gen));
     try {
       fs.mkdirSync(dir, { recursive: true });
-      for (const x of list) {
-        const src = path.join(opts.out, x.file);
-        const dst = path.join(dir, x.file);
-        if (!fs.existsSync(dst)) fs.linkSync(src, dst);
-      }
+      for (const x of list) linkOrCopy(path.join(opts.out, x.file), path.join(dir, x.file));
       console.log('  ' + gen + ' → ' + dir + '（' + list.length + ' 首）');
     } catch (e) {
       console.warn('  !! 分目录 ' + gen + ' 失败：' + e.message);
     }
   }
-  if (failed) process.exitCode = 2;
+  const idx = writeIndexMd(humans, opts.out);
+  console.log('索引：' + idx.file + '（' + idx.total + ' 首 / ' + idx.gens + ' 个版本）');
+
+  // 有封面地址却失败的才算「下载失败」；缺地址（no-pic）不算，别把退出码弄脏
+  const pickedIds = new Set(picked.map((s) => s.sid));
+  const realFailed = [...bySid.values()].filter((e) => pickedIds.has(String(e.sid)) && !e.ok && e.err !== 'no-pic').length;
+  if (realFailed) process.exitCode = 2;
 }
 
 main().catch((e) => { console.error('失败：', e.message); process.exit(1); });

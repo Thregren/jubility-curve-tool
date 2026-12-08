@@ -1,7 +1,10 @@
 // 手机长图：1080 宽的竖向「瀑布流」海报，专为手机屏阅读/分享排版。
 //
 //   node poster.mjs               出 out/mobile-poster.png
+//   node poster.mjs --theme jubeat 按主题重绘 → out/mobile-poster-jubeat.png
+//   node poster.mjs --all-themes  14 套主题各出一遍
 //   node poster.mjs --svg-only    只出 SVG
+//   node poster.mjs --out <目录>   换输出目录
 //   node poster.mjs --data <快照>  换一份快照
 //
 // 与 chart.mjs 的分工：chart.mjs 是横版「看板」（适合电脑上看全貌），
@@ -13,29 +16,61 @@ import { DIFF_NAME, LV_BANDS, loadMeta, normalize, buildModel } from './lib/mode
 import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
 import { loadPlayer } from './lib/player.mjs';
+import { themeList, themePaint } from './lib/report-themes.mjs';
+import { loadThumbs } from './lib/covers.mjs';
+import {
+  GRID_CELL, GRID_COLS, GRID_GAP,
+  bandStats, cellLayout, groupByBand, hasScore, mergeCatalog, rateText,
+} from './lib/level-grid.mjs';
 
 const HERE = import.meta.dirname;
 const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
 const DATA = path.join(STATE_DIR, 'records.json');
 const OUT_DIR = path.join(HERE, 'out');
-const OUT_PNG = path.join(OUT_DIR, 'mobile-poster.png');
-const OUT_SVG = path.join(OUT_DIR, 'mobile-poster.svg');
 
 // ---------- 版式 ----------
 const W = 1080;
 const PAD = 64;
-const INK = '#15223c';
-const INK2 = '#40506b';
-const INK3 = '#5c6d86';
-const RULE = '#d8e2f0';
-const GRID = '#e8eef8';
-const PAPER = '#ffffff';
-const BLUE = '#2855d9';
-const RUST = '#a65317';
-const GREEN = '#007963';
-const DIFF_COLOR = { 1: GREEN, 2: RUST, 3: BLUE };
-const NAVY = '#101d38';
-const BG = '#edf2fa';
+
+// ---------- 定数一览（10 级谱面网格） ----------
+// 一行 8 格、格子 96 见方、间距 8：8×96 + 7×8 = 824，在 952 的内容宽里居中。
+// 左右各留 (952-824)/2 = 64，所以网格左边是 128，不会顶到边。
+const GRID_W = GRID_COLS * GRID_CELL + (GRID_COLS - 1) * GRID_GAP;
+const GRID_X = PAD + Math.round((W - PAD * 2 - GRID_W) / 2);
+const BAND_HEAD_H = 32;   // 段头（18px 粗体 + 右侧小字）占的高度
+const BAND_GAP = 22;      // 段与段之间的留白
+const DIFF_ABBR = { 1: 'BSC', 2: 'ADV', 3: 'EXT' };
+
+// 不带 --theme 时用这套浅色：数值与改造前逐字一致（README 里的长图不会变）。
+// 带 --theme 时由 lib/report-themes.mjs 的 themePaint(id) 给出同名字段（见 applyPens）。
+const LIGHT_PENS = {
+  ink: '#15223c', ink2: '#40506b', ink3: '#5c6d86',
+  rule: '#d8e2f0', grid: '#e8eef8', paper: '#ffffff', bg: '#edf2fa',
+  accent: '#2855d9', rust: '#a65317', green: '#007963',
+  // 封面：深藏青底 + 近白字（主题化后依然强制深色，见 themePaint 里的 hero*）
+  heroStart: '#101d38', heroEnd: '#233e77', heroInk: '#ffffff',
+  heroSub: '#b7c8ea', heroSub2: '#cbd9f3', heroRule: '#627aa8', heroPos: '#a0f5dd', heroPool: '#b7c8ff',
+  avatarBg: '#2b4a86', avatarRing: '#8fa8d6',
+  trendA: '#adc4ff', trendB: '#edf3ff',
+};
+
+// 画笔是模块级 let：渲染函数在调用时才读，换主题只要 applyPens() 再 render() 一遍。
+let INK, INK2, INK3, RULE, GRID, PAPER, BG, BLUE, RUST, GREEN, NAVY, DIFF_COLOR;
+let HERO_END, HERO_INK, HERO_SUB, HERO_SUB2, HERO_RULE, HERO_POS, HERO_POOL;
+let AVATAR_BG, AVATAR_RING, TREND_A, TREND_B;
+
+function applyPens(p) {
+  INK = p.ink; INK2 = p.ink2; INK3 = p.ink3;
+  RULE = p.rule; GRID = p.grid; PAPER = p.paper; BG = p.bg;
+  BLUE = p.accent; RUST = p.rust; GREEN = p.green;
+  NAVY = p.heroStart; HERO_END = p.heroEnd;
+  HERO_INK = p.heroInk; HERO_SUB = p.heroSub; HERO_SUB2 = p.heroSub2;
+  HERO_RULE = p.heroRule; HERO_POS = p.heroPos; HERO_POOL = p.heroPool;
+  AVATAR_BG = p.avatarBg; AVATAR_RING = p.avatarRing;
+  TREND_A = p.trendA; TREND_B = p.trendB;
+  DIFF_COLOR = { 1: GREEN, 2: RUST, 3: BLUE };
+}
+applyPens(LIGHT_PENS);
 // 与 chart.mjs 同一套：内嵌 "YYJ Sans"，缺字体时回落系统字体（见 lib/fonts.mjs）。
 const SANS = FONT_STACK_ATTR;
 
@@ -103,6 +138,73 @@ function sectionTitle(parts, y, text, note) {
   if (note) parts.push(T(W - PAD, y, note, { size: 19, fill: INK3, anchor: 'end' }));
 }
 
+// ---------- 定数一览：一格一张谱面 ----------
+// 一格 96×96：曲绘铺满 + 底部深色半透明条上的达成率大字 + 左上角难度角标。
+// 未游玩 / 0 分的格子整体降饱和（opacity .55）+ 虚线边框，数值写「—」。
+// 深色条用 NAVY/HERO_INK（每套主题的英雄区都是「深底浅字」），所以压在任意曲绘上都读得清；
+// 难度角标的底色/字色沿用 report.css 的搭配（难度色底 + 主题纸色字）。
+function gridCell(parts, c, x, y, thumb) {
+  const scored = hasScore(c);
+  parts.push('<g class="' + (scored ? 'gc' : 'gc gc-none') + '" transform="translate('
+    + x.toFixed(1) + ',' + y.toFixed(1) + ')"' + (scored ? '' : ' opacity=".55"') + '>');
+  // 曲绘 + 底条一起过共享的圆角 clipPath（坐标在 <g> 的局部坐标系里），四角才是圆的
+  parts.push('<g clip-path="url(#grid-cover)">');
+  if (thumb) {
+    parts.push('<image x="0" y="0" width="' + GRID_CELL + '" height="' + GRID_CELL
+      + '" preserveAspectRatio="xMidYMid slice" href="' + thumb + '"'
+      + (scored ? '' : ' filter="url(#grid-mute)"') + '/>');
+  } else {
+    // 没有曲绘（老数据 / 新曲还没下封面）：曲名首字方块，绝不出现空白格
+    parts.push(RECT(0, 0, GRID_CELL, GRID_CELL, { fill: GRID }));
+    const initial = Array.from(String(c.title || '♪'))[0] || '♪';
+    parts.push(T(GRID_CELL / 2, 58, initial, { size: 32, weight: 700, fill: INK3, anchor: 'middle' }));
+  }
+  // 达成率底条：深色 + 近白字。未游玩的格子整组降到 .55，底条就压满不透明，
+  // 否则「—」会被降饱和冲成浅灰、看不清。
+  parts.push(RECT(0, GRID_CELL - 30, GRID_CELL, 30, { fill: NAVY, opacity: scored ? 0.74 : 1 }));
+  parts.push('</g>');
+  const big = rateText(c);
+  if (big === '—') {
+    parts.push(T(GRID_CELL / 2, GRID_CELL - 9, '—',
+      { size: 22, weight: 700, fill: HERO_INK, anchor: 'middle' }));
+  } else {
+    // 22px 粗体数字 + 小一号的百分号：同一条 <text> 里用 tspan，text-anchor 才数得准，
+    // 不必靠字宽估算去凑居中（估宽偏一点就看着歪）。
+    parts.push('<text x="' + (GRID_CELL / 2) + '" y="' + (GRID_CELL - 9) + '" text-anchor="middle"'
+      + ' font-size="22" font-weight="700" fill="' + HERO_INK + '">' + esc(big)
+      + '<tspan font-size="12" fill-opacity=".85">%</tspan></text>');
+  }
+  parts.push(RECT(5, 5, 32, 17, { fill: DIFF_COLOR[c.d] || INK3, rx: 4, opacity: 0.95 }));
+  parts.push(T(21, 17.5, DIFF_ABBR[c.d] || '?',
+    { size: 12, weight: 700, fill: PAPER, anchor: 'middle', ls: 0.3 }));
+  if (!scored) {
+    parts.push('<rect x="0.5" y="0.5" width="' + (GRID_CELL - 1) + '" height="' + (GRID_CELL - 1)
+      + '" rx="10" fill="none" stroke="' + INK3 + '" stroke-width="1.2" stroke-dasharray="6 4"/>');
+  }
+  parts.push('</g>');
+}
+
+// 每段：一行标题（定数 · 张数 ………… 平均 xx.x%（有效 n/ m））+ 网格。返回画完后的 y。
+function renderLevelGrid(parts, yTop, groups, thumbs) {
+  let y = yTop;
+  for (const g of groups) {
+    parts.push(T(GRID_X, y + 16, g.band, { size: 18, weight: 700, fill: INK }));
+    parts.push(T(GRID_X + textW(g.band, 18) + 12, y + 16, g.n + ' 张', { size: 15, fill: INK3 }));
+    const avg = g.avg == null ? '—' : f1(g.avg) + '%';
+    parts.push(T(GRID_X + GRID_W, y + 16, '平均 ' + avg + '（有效 ' + g.valid + ' / ' + g.n + '）',
+      { size: 15, fill: INK3, anchor: 'end' }));
+    const lay = cellLayout(g.charts.length);
+    const rowsY = y + BAND_HEAD_H;
+    g.charts.forEach((c, i) => {
+      const p = lay.cells[i];
+      const thumb = (thumbs && thumbs.get && thumbs.get(c.sid)) || '';
+      gridCell(parts, c, GRID_X + p.x, rowsY + p.y, thumb);
+    });
+    y = rowsY + lay.height + BAND_GAP;
+  }
+  return groups.length ? y - BAND_GAP + 12 : yTop;
+}
+
 // ---------- 各段 ----------
 function render(model) {
   const parts = [];
@@ -117,32 +219,32 @@ function render(model) {
   // 封面与两个榜池
   parts.push(RECT(28, 28, W - 56, 422, { fill: 'url(#cover)', rx: 32 }));
   const player = model.player || {};
-  parts.push(CIRCLE(94, 96, 34, { fill: '#2b4a86', stroke: '#8fa8d6', sw: 1.5 }));
+  parts.push(CIRCLE(94, 96, 34, { fill: AVATAR_BG, stroke: AVATAR_RING, sw: 1.5 }));
   if (player.avatar) {
     parts.push('<image x="60" y="62" width="68" height="68" preserveAspectRatio="xMidYMid slice"'
       + ' href="' + player.avatar + '" clip-path="url(#cover-avatar)"/>');
-    parts.push('<circle cx="94" cy="96" r="34" fill="none" stroke="#8fa8d6" stroke-width="1.5"/>');
+    parts.push('<circle cx="94" cy="96" r="34" fill="none" stroke="' + AVATAR_RING + '" stroke-width="1.5"/>');
   } else {
-    parts.push(T(94, 106, player.initials || '街', { size: 26, weight: 700, fill: PAPER, anchor: 'middle' }));
+    parts.push(T(94, 106, player.initials || '街', { size: 26, weight: 700, fill: HERO_INK, anchor: 'middle' }));
   }
-  parts.push(T(PAD + 82, 78, '音游街 / 音乐魔方', { size: 17, fill: '#b7c8ea' }));
-  parts.push(T(PAD + 82, 110, player.name || '音游街玩家', { size: 24, weight: 700, fill: PAPER }));
-  parts.push(T(PAD, 160, 'jubility 游玩报告', { size: 53, weight: 700, fill: PAPER }));
-  parts.push(T(PAD, 207, first.date + ' — ' + last.date, { size: 23, fill: '#cbd9f3' }));
-  parts.push(T(PAD, 275, '当前 best60', { size: 21, fill: '#cbd9f3' }));
-  parts.push(T(PAD - 2, 369, f1(last.total), { size: 102, weight: 700, fill: PAPER }));
+  parts.push(T(PAD + 82, 78, '音游街 / 音乐魔方', { size: 17, fill: HERO_SUB }));
+  parts.push(T(PAD + 82, 110, player.name || '音游街玩家', { size: 24, weight: 700, fill: HERO_INK }));
+  parts.push(T(PAD, 160, 'jubility 游玩报告', { size: 53, weight: 700, fill: HERO_INK }));
+  parts.push(T(PAD, 207, first.date + ' — ' + last.date, { size: 23, fill: HERO_SUB2 }));
+  parts.push(T(PAD, 275, '当前 best60', { size: 21, fill: HERO_SUB2 }));
+  parts.push(T(PAD - 2, 369, f1(last.total), { size: 102, weight: 700, fill: HERO_INK }));
   const change = last.total - first.total;
-  parts.push(T(PAD, 409, '较首日 ' + (change >= 0 ? '+' : '') + f1(change), { size: 24, fill: '#a0f5dd' }));
+  parts.push(T(PAD, 409, '较首日 ' + (change >= 0 ? '+' : '') + f1(change), { size: 24, fill: HERO_POS }));
   const rx = W - PAD;
   [
     ['COMMON', last.commonTotal, model.best60Common.length],
     ['PICK UP', last.pickTotal, model.best60Pick.length],
   ].forEach(([label, total, count], index) => {
     const py = 285 + index * 61;
-    parts.push(T(rx - 350, py, label, { size: 20, weight: 700, fill: index ? '#a0f5dd' : '#b7c8ff' }));
-    parts.push(T(rx - 124, py, count + ' / 30', { size: 19, fill: '#cbd9f3', anchor: 'end' }));
-    parts.push(T(rx, py, f1(total), { size: 27, weight: 700, fill: PAPER, anchor: 'end' }));
-    parts.push(LINE(rx - 350, py + 15, rx, py + 15, { stroke: '#627aa8' }));
+    parts.push(T(rx - 350, py, label, { size: 20, weight: 700, fill: index ? HERO_POS : HERO_POOL }));
+    parts.push(T(rx - 124, py, count + ' / 30', { size: 19, fill: HERO_SUB2, anchor: 'end' }));
+    parts.push(T(rx, py, f1(total), { size: 27, weight: 700, fill: HERO_INK, anchor: 'end' }));
+    parts.push(LINE(rx - 350, py + 15, rx, py + 15, { stroke: HERO_RULE }));
   });
 
   y = 508;
@@ -250,6 +352,24 @@ function render(model) {
   y = gy + 6;
   parts.push(LINE(PAD, y, W - PAD, y, { stroke: RULE }));
 
+  // 定数一览：10 级谱面一格一张（曲绘 + 达成率），按定数从高到低分段。
+  // 放在「jubility 构成」之后、「判定延迟」之前：构成是几行小结，看完正好用这张总表对细节；
+  // 网格很高（约 2800px），放在延迟曲线和「最近刷新」这些短段之前，滑到底时不至于被长图切断。
+  y += 44;
+  const grid = model.grid || [];
+  const gridStats = model.gridStats || { n: 0, valid: 0, avg: null };
+  sectionTitle(parts, y, '定数一览', grid.length
+    ? '10 级 ' + gridStats.n + ' 张 · 平均 ' + (gridStats.avg == null ? '—' : f1(gridStats.avg) + '%')
+      + '（有效 ' + gridStats.valid + '）'
+    : '');
+  if (!grid.length) {
+    parts.push(T(PAD, y + 48, '这份快照里没有 10 级谱面', { size: 22, fill: INK3 }));
+    y += 44 + 46;
+  } else {
+    y = renderLevelGrid(parts, y + 40, grid, model.gridThumbs);
+  }
+  parts.push(LINE(PAD, y, W - PAD, y, { stroke: RULE }));
+
   // 判定延迟（有数据才画）：三条难度线，负值＝抢拍
   if (hasDelay) {
     y += 44;
@@ -352,16 +472,21 @@ function render(model) {
 
   // 页脚
   y += 52;
-  parts.push(T(PAD, y, '数据源：音游街游玩记录快照 ' + String(meta.fetchedAt || '').slice(0, 10), { size: 16, fill: INK3 }));
+  parts.push(T(PAD, y, '数据源：音游街游玩记录快照 ' + String(meta.fetchedAt || '').slice(0, 10)
+    + ' · 生成 ' + new Date().toLocaleString('zh-CN', { hour12: false })
+    + ' · 最后游玩 ' + last.date, { size: 16, fill: INK3 }));
   parts.push(T(PAD, y + 26, '单曲 jubility 取服务端 rating；best60 = 累积历史最佳（COMMON / PICK UP 各 30 张）；0 分记录只计次数。', { size: 16, fill: INK3 }));
   const H = Math.round(y + 62);
 
   const drawing = parts.join('\n');
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H
     + '" font-family="' + SANS + '">' + svgFontStyle(drawing)
-    + '<defs><linearGradient id="cover"><stop stop-color="' + NAVY + '"/><stop offset="1" stop-color="#233e77"/></linearGradient>'
-    + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#adc4ff" stop-opacity=".68"/><stop offset="1" stop-color="#edf3ff" stop-opacity=".3"/></linearGradient>'
-    + '<clipPath id="cover-avatar"><circle cx="94" cy="96" r="34"/></clipPath></defs>'
+    + '<defs><linearGradient id="cover"><stop stop-color="' + NAVY + '"/><stop offset="1" stop-color="' + HERO_END + '"/></linearGradient>'
+    + '<linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="' + TREND_A + '" stop-opacity=".68"/><stop offset="1" stop-color="' + TREND_B + '" stop-opacity=".3"/></linearGradient>'
+    + '<clipPath id="cover-avatar"><circle cx="94" cy="96" r="34"/></clipPath>'
+    + '<clipPath id="grid-cover"><rect x="0" y="0" width="' + GRID_CELL + '" height="' + GRID_CELL + '" rx="10"/></clipPath>'
+    // 没有成绩的格子把曲绘抽成灰（再叠 .55 的组透明度），一眼能和有分的区分开
+    + '<filter id="grid-mute" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values=".2"/></filter></defs>'
     + RECT(0, 0, W, H, { fill: PAPER }) + drawing + '</svg>';
   return { svg, width: W, height: H };
 }
@@ -380,28 +505,110 @@ function loadModel(dataFile) {
   let fetchedAt = '';
   try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
   m.meta = { fetchedAt, records: raw.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
+  // 定数一览：records 里打过的（chartTable）+ 曲库里有、还没玩过的 10 级谱面。
+  // 成绩一律以 chartTable 为准，曲库只补「张数」，和 report.mjs 的 attachCatalog 同一口径。
+  const gridRows = mergeCatalog(m.chartTable, loadGridCatalog()).filter((c) => c.lv >= 10);
+  m.grid = groupByBand(gridRows);
+  m.gridStats = bandStats(gridRows);
+  // 曲绘：covers/thumb 的 96px JPEG 直接内联成 data URI（SVG 走 Chrome 时没有 file:// 权限问题）。
+  // 一张 ~5 KB × 145 格 ≈ 700 KB，SVG 认了；读不到就退化成曲名首字方块。
+  m.gridThumbs = new Map();
+  try {
+    for (const [sid, t] of loadThumbs().bySid) {
+      if (t && typeof t.uri === 'string' && t.uri) m.gridThumbs.set(String(sid), t.uri);
+    }
+  } catch { /* 没下载过曲绘：退回首字方块 */ }
   return m;
 }
 
-function main() {
-  const argv = process.argv.slice(2);
-  const di = argv.indexOf('--data');
-  const dataFile = di >= 0 && argv[di + 1] ? argv[di + 1] : DATA;
-  const svgOnly = argv.includes('--svg-only');
-
-  const model = loadModel(dataFile);
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-  const { svg, width, height } = render(model);
-  fs.writeFileSync(OUT_SVG, svg);
-  console.log('SVG：' + OUT_SVG + '（' + width + '×' + height + '）');
-  if (svgOnly) return;
-
-  const r = shoot(svg, { width, height, pngPath: OUT_PNG, scale: 2, fontFamily: SANS });
-  if (!r.ok) {
-    console.error('长图没生成。装个 Chrome/Edge 再跑，或 node poster.mjs --svg-only 只出 SVG。');
-    process.exit(1);
+// 曲库（fetch.mjs --library 的产物）里定数 >= 10 的谱面。没有这个文件就返回空数组，
+// 网格只剩 records 里打过的那些——旧快照照样能出图。
+function loadGridCatalog() {
+  const out = [];
+  let auto;
+  try { auto = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'songs-meta.auto.json'), 'utf8')); } catch { return out; }
+  const items = auto && auto.items;
+  if (!items || typeof items !== 'object') return out;
+  for (const [sid, item] of Object.entries(items)) {
+    if (!item || !item.lv || typeof item.lv !== 'object') continue;
+    for (const d of [1, 2, 3]) {
+      const lv = Number(item.lv[d]);
+      if (!Number.isFinite(lv) || lv < 10) continue;
+      out.push({ sid, d, lv, title: item.title || '' });
+    }
   }
-  console.log('已生成：' + OUT_PNG + '（' + r.via + '，' + (r.size ? r.size.width + '×' + r.size.height : '?') + '）');
+  return out;
+}
+
+const THEME_IDS = themeList().map((t) => t.id);
+const USAGE = [
+  '用法：node poster.mjs [--theme <id> | --all-themes] [--out <目录>] [--data <快照>] [--svg-only]',
+  '',
+  '  --theme <id>    按主题重绘，输出 out/mobile-poster-<id>.png|svg',
+  '  --all-themes    ' + THEME_IDS.length + ' 套主题各出一遍，文件名同上',
+  '  --out <目录>    输出目录（默认 out/）',
+  '  --data <快照>   换一份数据快照',
+  '  --svg-only      只出 SVG，不截 PNG',
+  '',
+  '不带 --theme 时输出 out/mobile-poster.png|svg，配色是原来的浅色。',
+  '可选主题：' + THEME_IDS.join(' / '),
+].join('\n');
+
+function failTheme(id) {
+  console.error('未知主题：' + (id || '（空）'));
+  console.error('可选主题：' + THEME_IDS.join(' / '));
+  process.exit(2);
+}
+
+function parseArgs(argv) {
+  const o = { data: DATA, out: OUT_DIR, theme: '', allThemes: false, svgOnly: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--data') o.data = argv[++i] || o.data;
+    else if (a.startsWith('--data=')) o.data = a.slice(7);
+    else if (a === '--out') o.out = argv[++i] || o.out;
+    else if (a.startsWith('--out=')) o.out = a.slice(6);
+    else if (a === '--theme') { o.theme = argv[++i] || ''; if (!o.theme) failTheme(''); }
+    else if (a.startsWith('--theme=')) { o.theme = a.slice(8); if (!o.theme) failTheme(''); }
+    else if (a === '--all-themes') o.allThemes = true;
+    else if (a === '--svg-only') o.svgOnly = true;
+    else if (a === '--help' || a === '-h') { console.log(USAGE); process.exit(0); }
+    else { console.error('未知参数：' + a + '\n\n' + USAGE); process.exit(2); }
+  }
+  if (o.theme && !THEME_IDS.includes(o.theme)) failTheme(o.theme);
+  if (o.theme && o.allThemes) { console.error('--theme 和 --all-themes 只能用其中一个。'); process.exit(2); }
+  return o;
+}
+
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const model = loadModel(opts.data);
+
+  const outDir = path.resolve(opts.out);
+  fs.mkdirSync(outDir, { recursive: true });
+  // 一条渲染管线跑 N 遍：'' = 不带主题（原来的浅色），其余是 themePaint 出来的画笔。
+  const targets = opts.allThemes ? THEME_IDS : [opts.theme];
+  let failures = 0;
+  for (const id of targets) {
+    applyPens(id ? themePaint(id) : LIGHT_PENS);
+    const { svg, width, height } = render(model);
+    const base = path.join(outDir, id ? 'mobile-poster-' + id : 'mobile-poster');
+    const svgPath = base + '.svg';
+    const pngPath = base + '.png';
+    fs.writeFileSync(svgPath, svg);
+    console.log('SVG：' + svgPath + '（' + width + '×' + height + '）' + (id ? '　主题 ' + id : ''));
+    if (opts.svgOnly) continue;
+
+    const r = shoot(svg, { width, height, pngPath, scale: 2, fontFamily: SANS });
+    if (!r.ok) {
+      console.error('长图没生成。装个 Chrome/Edge 再跑，或 node poster.mjs --svg-only 只出 SVG。');
+      failures++;
+      continue;
+    }
+    console.log('已生成：' + pngPath + '（' + r.via + '，' + (r.size ? r.size.width + '×' + r.size.height : '?') + '）');
+  }
+  if (failures) process.exit(1);
+  if (opts.svgOnly) return;
   const f = fontSummary();
   console.log('字体：' + (f.ok
     ? '内嵌 YYJ Sans（' + f.faces + ' 个 WOFF2，' + (f.bytes / 1024).toFixed(0) + ' KB）'
