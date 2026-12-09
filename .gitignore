@@ -22,3 +22,6 @@
 
 # v1.2 起随源码提供全曲库清单（无个人数据：曲名/定数/曲绘地址）
 !/data/songs-meta.auto.json
+
+# 本地随手构建的桌面版可执行文件
+/desktop/yyjdesktop

@@ -4,13 +4,12 @@
   const STEPS = [
     { title: '环境检查', desc: '查看本机状态' },
     { title: '信任证书', desc: '确认系统信任' },
-    { title: '准备微信', desc: '确认小程序可用' },
-    { title: '重开小程序', desc: '准备开始等待' },
-    { title: '获取与生成', desc: '等待、读取记录、生成报告' },
+    { title: '打开小程序', desc: '冷启动一次即可' },
+    { title: '获取与生成', desc: '读取记录、生成报告' },
     { title: '完成', desc: '查看归档文件' },
   ];
 
-  const STAGE_INDEX = { welcome: 0, cert: 1, wechat: 2, reopen: 3, capture: 4, done: 5, error: 0 };
+  const STAGE_INDEX = { welcome: 0, cert: 1, wechat: 2, reopen: 2, capture: 3, done: 4, error: 0 };
   const RETRY_LABEL = { cert: '重试安装', capture: '重新开始等待', render: '用现有快照重新生成', check: '重新检查环境' };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -49,7 +48,23 @@
     }, delay);
   }
 
+  // 调试用：?demo=capture 可以静态查看抓取页，不触发任何真实操作
+  const DEMO = new URLSearchParams(location.search).get('demo');
+  function demoState() {
+    return {
+      stage: 'capture', phase: 'capturing', busy: true, progress: 33,
+      substage: '补全详情 50/1145', version: 'v1.4.0', serverTime: Date.now(),
+      env: { platform: 'darwin', method: 'networksetup', cert: { installed: true, trusted: true }, proxy: { foreign: false, targets: [] }, wechat: true, ports: {}, browser: true },
+      run: { tokenCaptured: true, playerName: 'Thregren', records: 1145, details: 50, detailTotal: 1145, elapsed: 28, eta: 610, attempts: 1, months: 14, monthTotal: 14 },
+      logs: [
+        { t: '15:04:00', level: 'info', text: '记录合计 1145' },
+        { t: '15:04:00', level: 'info', text: '开始补全 1145 条详情' },
+      ],
+    };
+  }
+
   async function poll() {
+    if (DEMO) { state = demoState(); render(); return; }
     try {
       const res = await fetch('/api/state', { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -139,7 +154,7 @@
     switch (s.stage) {
       case 'cert': return certView(s);
       case 'wechat': return wechatView(s);
-      case 'reopen': return reopenView(s);
+      case 'reopen': return wechatView(s);
       case 'capture': return captureView(s);
       case 'done': return doneView(s);
       case 'error': return errorView(s);
@@ -256,113 +271,41 @@
   }
 
   function wechatView(s) {
-    const wx = s.env.wechat;
-    const foreign = !!(s.env.proxy && s.env.proxy.foreign);
+    const wx = s.env && s.env.wechat;
     return `
     <div class="panel">
-      <div class="eyebrow">第 3 步 · 准备微信</div>
-      <h1>打开微信<br>确认能进小程序</h1>
-      <p class="lead">请先确认这台电脑上的微信已登录，并且能打开音游街。这里是准备步骤，还未开始等待小程序请求。</p>
-
-      <div class="status-grid">
-        <div class="status-row"><span class="label">微信进程</span><span class="value ${wx ? 'ok' : 'warn'}">${wx ? '检测到在运行' : '没检测到，请先打开微信'}</span></div>
-        <div class="status-row"><span class="label">根证书</span><span class="value ${s.env.cert && s.env.cert.installed ? 'ok' : 'warn'}">${s.env.cert && s.env.cert.installed ? '已信任' : '未信任'}</span></div>
-        <div class="status-row"><span class="label">系统代理</span><span class="value">${esc((s.env.proxy && s.env.proxy.text) || '无状态信息')}</span></div>
-        <div class="status-row"><span class="label">界面浏览器</span><span class="value">${esc(s.env.browser || '可尝试使用系统默认浏览器')}</span></div>
-        <div class="status-row wide"><span class="label">VPN / 代理覆盖</span><span class="value ${foreign ? 'warn' : 'ok'}">${foreign ? esc(s.env.proxy.foreignText || '检测到第三方代理') : '未检测到覆盖'}</span></div>
-      </div>
-
-      ${foreign ? `
-        <div class="notice danger">
-          <span class="ico">!</span>
-          <div><strong>检测到第三方代理设置</strong><br>
-          当前生效的是 ${esc(s.env.proxy.foreignText || '第三方代理')}，可能阻止程序收到小程序请求。
-          请停止相关软件后重新检查。</div>
-        </div>
-        <div class="actions" style="margin-top:12px">
-          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>我已停止，重新检查</button>
-        </div>` : ''}
-
-      ${s.env.proxy && s.env.proxy.stale ? `
-        <div class="notice danger">
-          <span class="ico">!</span>
-          <div><strong>发现上次保存的代理设置备份</strong><br>
-          点「还原系统代理」尝试恢复备份中的设置；此操作不影响报告文件和根证书信任。</div>
-        </div>
-        <div class="actions" style="margin-top:12px">
-          <button class="btn" data-action="restore" ${s.busy ? 'disabled' : ''}>还原系统代理</button>
-        </div>` : ''}
-
-      ${s.env.ports && (s.env.ports.mitmBusy || s.env.ports.pacBusy) ? `
-        <div class="notice">
-          <span class="ico">!</span>
-          <div><strong>本机端口被占用</strong><br>
-          检测到端口 ${s.env.ports.mitmBusy ? '8899 ' : ''}${s.env.ports.pacBusy ? '45931 ' : ''}正在使用，程序可能无法开始等待。</div>
-        </div>` : ''}
-
-      ${wx ? '' : `
-        <div class="notice">
-          <span class="ico">!</span>
-          <div><strong>未检测到本机微信正在运行</strong><br>请在这台电脑上打开并登录微信。</div>
-        </div>`}
-
-      <div class="checklist">
-        ${checkItem('ckLogin', '这台电脑上的微信已经登录', '使用平时玩「音游街」的微信账号。')}
-        ${checkItem('ckVpn', 'VPN / 代理功能已停止', '这类功能可能覆盖系统代理。')}
-        ${checkItem('ckMini', '微信里能打开「音游街」小程序', '确认能进入「音乐魔方」。')}
-      </div>
-
-      <div class="actions">
-        <button class="btn primary" id="wxNext" data-action="wechat-ready" disabled>已准备好，继续</button>
-        <span class="muted">请逐项确认准备情况</span>
-      </div>
-
-      <details class="fold">
-        <summary>为什么要停 VPN？</summary>
-        <div class="body">
-          VPN 或其他代理软件可能覆盖程序临时设置的系统代理，导致程序停在「等待小程序请求」。
-        </div>
-      </details>
-    </div>`;
-  }
-
-  function checkItem(id, title, hint) {
-    return `<label class="check">
-      <input type="checkbox" id="${id}">
-      <span class="box">✓</span>
-      <div><strong>${esc(title)}</strong><span class="hint">${esc(hint)}</span></div>
-    </label>`;
-  }
-
-  function reopenView(s) {
-    return `
-    <div class="panel">
-      <div class="eyebrow">第 4 步 · 重开小程序</div>
-      <h1>把小程序完全关掉<br>再重新打开</h1>
-      <p class="lead">如果小程序复用了缓存，可能不会发出新的登录请求。请按下面的顺序先关闭小程序，再开始等待。</p>
+      <div class="eyebrow">第 3 步 · 打开小程序</div>
+      <h1>把「音游街」<br>关掉再打开</h1>
+      <p class="lead">登录态是小程序<strong>冷启动时自己申请</strong>的，<strong>不需要点任何歌曲</strong>。完全关掉再重新打开，停在首页就行。</p>
 
       <div class="guide">
-        ${guideItem(1, '在微信里打开「音游街」小程序', '先进入一次，确认小程序正常显示。')}
-        ${guideItem(2, '完全关闭小程序', '点右上角「···」→「关闭」，或从微信的最近使用里把它划掉。')}
-        ${guideItem(3, '重新进入「音游街 → 音乐魔方」', '重新打开小程序，进到音乐魔方页面。')}
-        ${guideItem(4, '点开任意一首曲目的详情', '返回本窗口查看等待状态。')}
+        ${guideItem(1, '完全关闭「音游街」', '点右上角「···」→「关闭」，或从微信最近使用里划掉。')}
+        ${guideItem(2, '重新打开「音游街」', '进到首页即可，不必进音乐魔方，也不用点曲目详情。')}
+        ${guideItem(3, '回到本窗口点「开始抓取」', '程序会自动截到登录态，然后读取记录并生成报告。')}
       </div>
 
       <div class="notice info">
         <span class="ico">i</span>
-        <div><strong>点「开始等待」后，再去微信里做第 3、4 步</strong><br>
-        此时程序开始等待请求，还未读取记录。等待时间以进度页显示为准。</div>
+        <div><strong>10 分钟内刚抓过？可以直接开始</strong><br>
+        程序会优先复用 <code>data/token-store.json</code> 里的新鲜登录态，连小程序都不用开。</div>
       </div>
 
+      ${wx ? '' : `
+        <div class="notice">
+          <span class="ico">!</span>
+          <div><strong>未检测到本机微信正在运行</strong><br>请在这台电脑上打开并登录微信，再继续。</div>
+        </div>`}
+
       <div class="actions">
-        <button class="btn primary" data-action="start" ${s.busy ? 'disabled' : ''}>开始等待</button>
-        <span class="muted">请保持此窗口打开，方便查看进度。</span>
+        <button class="btn primary" data-action="start" ${s.busy ? 'disabled' : ''}>开始抓取</button>
+        <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查环境</button>
       </div>
 
       <details class="fold">
-        <summary>为什么要重开小程序？</summary>
+        <summary>为什么不用点歌曲了？</summary>
         <div class="body">
-          小程序可能复用之前的登录态；重开不保证一定会发出新的登录请求。开始读取记录后，先不要继续操作小程序。
+          小程序在冷启动时就会调用 <code>wx.login()</code> 换取登录态，跟点不点歌曲无关。
+          只要它是被重新打开的（不是从后台切回来复用旧会话），程序就能截到。
         </div>
       </details>
     </div>`;
@@ -381,29 +324,25 @@
       <div class="capture-head">
         <div class="radar ${s.busy ? '' : 'idle'}"><span class="radar-core" data-live="radar">${token ? '✓' : '···'}</span></div>
         <div class="grow">
-          <div class="eyebrow">第 5 步 · 获取记录与生成报告</div>
+          <div class="eyebrow">第 4 步 · 获取记录</div>
           <div class="capture-title" data-live="title">${esc(title)}</div>
-          <div class="capture-sub" data-live="sub">${esc(captureSubstage(s))}</div>
+          <div class="capture-key">
+            <b data-live="sub">${esc(captureSubstage(s))}</b>
+            <span class="sep">·</span>
+            <b data-live="pct">${s.progress}%</b>
+          </div>
           <div class="capture-meta">
-            <span>登录态 <b data-live="token">${token ? '已获取' : '尚未获取'}</b></span>
             <span data-live="playerWrap" ${s.run.playerName ? '' : 'hidden'}>玩家 <b data-live="playerName">${esc(s.run.playerName || '')}</b></span>
-            <span data-live="attemptWrap" ${s.run.attempts > 1 ? '' : 'hidden'}>第 <b data-live="attempts">${s.run.attempts || 1}</b> 轮</span>
-            <span>已读取记录 <b data-live="records">${num(s.run.records)}</b> 条</span>
-            <span>详情 <b data-live="details">${num(s.run.details)} / ${num(s.run.detailTotal)}</b></span>
+            <span>记录 <b data-live="records">${num(s.run.records)}</b></span>
             <span>用时 <b data-live="elapsed">0:00</b></span>
-            <span data-live="etaWrap" ${s.run.eta > 0 ? '' : 'hidden'}>预计剩余 <b data-live="eta">${duration(s.run.eta)}</b></span>
-            <span data-live="countdownWrap" ${s.run.deadline ? '' : 'hidden'}>本轮等待剩余 <b class="countdown" data-live="countdown">--:--</b></span>
+            <span data-live="etaWrap" ${s.run.eta > 0 ? '' : 'hidden'}>剩余 <b data-live="eta">${duration(s.run.eta)}</b></span>
+            <span data-live="countdownWrap" ${s.run.deadline ? '' : 'hidden'}>等待 <b class="countdown" data-live="countdown">--:--</b></span>
+            <span data-live="attemptWrap" ${s.run.attempts > 1 ? '' : 'hidden'}>第 <b data-live="attempts">${s.run.attempts || 1}</b> 轮</span>
           </div>
         </div>
       </div>
 
-      <div class="progress-wrap">
-        <div class="progress-head">
-          <span class="sub" data-live="stageLabel">${esc(captureSubstage(s))}</span>
-          <span class="pct" data-live="pct">${s.progress}%</span>
-        </div>
-        <div class="bar ${s.busy ? 'live' : ''}"><i data-live="bar" style="width:${s.progress}%"></i></div>
-      </div>
+      <div class="bar ${s.busy ? 'live' : ''}"><i data-live="bar" style="width:${s.progress}%"></i></div>
 
       <div class="pipeline" data-live="pipeline">
         ${pipeStep('wait', '等待请求', s)}
@@ -412,37 +351,23 @@
         ${pipeStep('render', '生成 HTML', s)}
       </div>
 
-      ${foreign ? `
-        <div class="notice danger" style="margin-top:20px"><span class="ico">!</span>
-        <div><strong>检测到第三方代理设置</strong><br>
-        ${esc(s.env.proxy.foreignText || 'VPN / 其他代理')} 可能影响等待小程序请求，不影响从已有快照生成报告。</div></div>` : `
-        <div class="notice info" style="margin-top:20px"><span class="ico">i</span>
-        <div><strong>按上方状态查看进度</strong><br>
-        等待小程序请求时，请完成上一步的微信操作。读取记录和生成报告时，请在此查看进度。</div></div>`}
-
-      ${!s.busy && s.progress <= 2 ? `
-        <div class="notice danger" style="margin-top:12px"><span class="ico">!</span>
-        <div><strong>尚未进入等待</strong><br>若状态没有更新，可重新检查环境，或查看日志。</div></div>
-        <div class="actions" style="margin-top:10px">
-          <button class="btn" data-action="retry">重新检查环境</button>
-        </div>` : ''}
+      ${foreign ? `<div class="hint warn">检测到第三方代理：${esc(s.env.proxy.foreignText || 'VPN')}，可能截不到登录态</div>` : ''}
 
       <div class="activity" data-live="activity">${activityHtml(s)}</div>
 
       <div class="actions">
         ${s.busy ? '<button class="btn danger" data-action="cancel">取消本次操作</button>' : ''}
         <button class="btn ghost" data-open-logs>查看完整日志</button>
-        <span class="muted">${s.run.months ? `月份 ${s.run.months}/${s.run.monthTotal}` : ''}</span>
       </div>
     </div>`;
   }
 
   function captureTitle(s) {
     if (s.phase === 'rendering') return s.progress >= 92 ? '正在归档报告和数据' : '从本机快照生成离线报告';
-    if ((s.substage && s.substage.indexOf('重新') >= 0) || s.run.deadline) return '正在等待小程序请求';
+    if ((s.substage && s.substage.indexOf('重新') >= 0) || s.run.deadline) return '等待小程序打开（冷启动）';
     if (s.run.tokenCaptured) return '正在获取游玩记录';
-    if (s.progress <= 2) return s.busy ? '正在准备等待小程序请求' : '尚未开始等待';
-    return '正在等待小程序请求';
+    if (s.progress <= 2) return s.busy ? '正在准备等待小程序冷启动' : '尚未开始';
+    return '等待小程序打开（冷启动）';
   }
 
   function captureSubstage(s) {
@@ -484,29 +409,24 @@
     <div class="panel">
       <div class="done-hero">
         <div>
-          <div class="eyebrow">完成 · 离线报告</div>
+          <div class="eyebrow">完成</div>
           <h1>报告已生成</h1>
-          <p class="lead">${out && out.dir ? '报告已归档到下方所示目录。' : '本页没有可显示的归档路径。'}
-          双击保存的 <code>report.html</code>，无需启动本程序即可离线查看。</p>
           <div class="summary-line">
-            ${stats.playerName ? `<span>玩家 <b>${esc(stats.playerName)}</b></span>` : ''}
-            ${stats.records ? `<span>记录 <b>${num(stats.records)}</b></span>` : ''}
-            ${stats.ePlays ? `<span>E 成绩另计 <b>${num(stats.ePlays)}</b> 局</span>` : ''}
+            ${stats.playerName ? `<span><b>${esc(stats.playerName)}</b></span>` : ''}
+            ${stats.records ? `<span>记录 <b>${num(stats.records)}</b>${stats.ePlays ? `（E ${num(stats.ePlays)} 另计）` : ''}</span>` : ''}
             ${stats.charts ? `<span>谱面 <b>${num(stats.charts)}</b></span>` : ''}
-            ${stats.days ? `<span>游玩日 <b>${num(stats.days)}</b></span>` : ''}
-            ${stats.first && stats.last ? `<span>区间 <b>${esc(stats.first)} ~ ${esc(stats.last)}</b></span>` : ''}
+            ${stats.days ? `<span><b>${num(stats.days)}</b> 天</span>` : ''}
+            ${stats.first && stats.last ? `<span>${esc(stats.first)} ~ ${esc(stats.last)}</span>` : ''}
           </div>
         </div>
         <div class="done-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
       </div>
 
-      ${out ? `
+      ${out && out.dir ? `
         <div class="path-box">
           <code title="${esc(out.dir)}">${esc(out.dir)}</code>
           <button class="icon-btn" data-copy="${esc(out.dir)}">复制路径</button>
-          <button class="icon-btn" data-action="open-folder">打开文件夹</button>
-        </div>
-        <p class="muted">可在启动时用 <code>--output-dir</code> 指定归档根目录。</p>` : ''}
+        </div>` : ''}
 
       <div class="files">
         ${files.map(fileCard).join('')}
@@ -515,21 +435,14 @@
       <div class="actions">
         <button class="btn primary" data-action="open-report">打开透视报告</button>
         <button class="btn" data-action="open-folder">打开归档文件夹</button>
-        <a class="btn ghost" href="/asset/report.html" target="_blank" rel="noreferrer">通过本地服务预览</a>
         <span class="spacer"></span>
         <button class="btn ghost" data-action="again">准备再次获取</button>
-      </div>
-
-      <div class="notice info" style="margin-top:22px">
-        <span class="ico">i</span>
-        <div><strong>系统设置与本地文件分开管理</strong><br>
-        程序会尝试还原临时修改的系统代理；如需撤销根证书信任，请使用下方的操作。</div>
       </div>
 
       <details class="fold">
         <summary>不再使用？撤销根证书信任</summary>
         <div class="body">
-          此操作尝试从系统信任区移除本工具的根证书，不会删除本地证书文件、游玩记录或报告。仅删除证书文件不会撤销系统信任。
+          从系统信任区移除本工具的根证书，不会删除本地证书文件、游玩记录或报告。
           <div class="actions" style="margin-top:12px">
             <button class="btn sm danger" data-action="uninstall-cert">撤销根证书信任</button>
           </div>
@@ -579,9 +492,9 @@
       <p>此操作只尝试用本机快照生成并归档报告，不会重新等待小程序或联网读取游玩记录。若生成后未能归档，请查看日志并确认输出目录可写。</p>` : `
       <h3>检查准备情况</h3>
       <ul class="mini-list">
-        <li>确认本机微信已登录，且能进入「音游街 → 音乐魔方」。</li>
+        <li>确认本机微信已登录，且能打开「音游街」小程序（冷启动即可，不需要点歌曲）。</li>
         <li>确认根证书信任状态，以及是否有 VPN 或其他代理覆盖系统设置。</li>
-        <li>如果等待超时，回看「重开小程序」步骤和运行日志。</li>
+        <li>如果等待超时，确认小程序是冷启动的（关掉再打开），再看运行日志。</li>
       </ul>`}
       <p>「还原系统代理」只尝试恢复运行前的代理设置，不会撤销证书信任或删除文件。</p>
     </div>`;

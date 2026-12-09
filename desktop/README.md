@@ -4,7 +4,7 @@
 
 - **一个可执行文件**：Go 宿主 + 内嵌 Node 22 运行时 + 完整抓取/报告脚本 + 字体。
 - **引导式窗口**：本地起一个 HTTP 服务，用 Chrome/Edge 的 app 模式打开无地址栏窗口；
-  依次带你「检查环境 → 装证书 → 登录微信 → 重开小程序 → 抓取 → 生成 HTML 报告」。
+  依次带你「检查环境 → 装证书 → 打开小程序（冷启动一次）→ 抓取 → 生成 HTML 报告」。
 - **产物按时间和版本归档**：每次运行创建 `YYYY-MM-DD_HH-MM-SS-v<版本>/`，里面是 `report.html`、CSV、原始快照和玩家资料。
 - **玩家昵称与头像**：抓取开始时额外请求 `player_info`，头像下载到 `state/avatar.*`，直接嵌进 `report.html` 顶部。
 
@@ -88,7 +88,7 @@ dist/<时间戳>-v<版本>/
 
 ## 几个必须知道的坑
 
-1. **VPN 会盖掉系统代理**。界面会在「登录微信」步骤用 `scutil --proxy` 检查实际生效的代理；
+1. **VPN 会盖掉系统代理**。界面会在「打开小程序」步骤用 `scutil --proxy` 检查实际生效的代理；
    如果发现 Shadowrocket/Tailscale/Clash 仍在接管，会直接拦住，避免用户白等 4 分钟。
 2. **证书有效期**。macOS 对 TLS 叶子证书有 825 天上限（含 notBefore 回拨），超过会被判成
    `CSSMERR_TP_CERT_SUSPENDED`，微信握手失败。`generateLeaf` 默认 820 天。

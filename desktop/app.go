@@ -1265,12 +1265,8 @@ func (a *App) handleAction(name string) error {
 			return err
 		}
 		go a.certJob(true)
-	case "wechat-ready":
-		a.setState(func(s *State) {
-			s.Stage = "reopen"
-			s.Error = nil
-		})
-	case "start":
+	case "wechat-ready", "start":
+		// 简化流程：确认微信后直接开始抓取（token 抓取只需冷启动小程序，不再单列「重开小程序」一步）
 		if err := a.ensureIdle(); err != nil {
 			return err
 		}

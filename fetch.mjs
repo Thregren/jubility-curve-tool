@@ -1,6 +1,6 @@
 // 音游街 best60 jubility 数据抓取器
 // 流程：截 token → 逐月抓游玩记录 → 逐条抓详情拿 rating → 归类 → 写 data/records.json
-// 用法：node fetch.mjs            正常抓取（需要你在微信里点开一次曲目详情）
+// 用法：node fetch.mjs            正常抓取（首次需要你在微信里冷启动一次「音游街」）
 //       node fetch.mjs --token xxx 用现成 token
 //       node fetch.mjs --restore   还原上次没还原完的系统代理后退出
 //       node fetch.mjs --ca-only   只做根证书自检
@@ -279,6 +279,64 @@ let proxy = null;
 let sysproxy = null;
 let restoredOnce = false;
 let activeOpts = { proxyMode: '', mitmPort: 0, pacPort: 0, services: [], allServices: false };
+
+// ---- 热加载：一次起 MITM，全程复用；token 过期直接换，不重启抓取 ----
+let proxyStarted = false;
+let pendingToken = null;            // 最近一次抓到的 token
+let pendingAt = 0;                  // 抓到的时间（ms）
+let tokenWaiters = [];              // 正在等下一个 token 的 promise 回调
+const badTokens = new Set();        // 已经 401 过的 token，别再拿来热加载
+const TOKEN_STORE = path.join(STATE_DIR, 'token-store.json');
+
+function saveTokenStore(token, roleid) {
+  try {
+    let st = { history: [] };
+    try { st = JSON.parse(fs.readFileSync(TOKEN_STORE, 'utf8')); } catch {}
+    const rec = { token, at: new Date().toISOString(), roleid: roleid || null };
+    st.latest = rec;
+    st.history = [rec, ...(st.history || [])].slice(0, 50);
+    fs.mkdirSync(path.dirname(TOKEN_STORE), { recursive: true });
+    fs.writeFileSync(TOKEN_STORE, JSON.stringify(st, null, 1));
+  } catch {}
+}
+
+// 优先用内存里新抓到的；没有再读 token-store.json（broker 或上一次运行留下的）
+function freshToken(maxAgeMs) {
+  const max = maxAgeMs || 12 * 60 * 1000;
+  if (pendingToken && Date.now() - pendingAt < max && !badTokens.has(pendingToken)) return pendingToken;
+  try {
+    const st = JSON.parse(fs.readFileSync(TOKEN_STORE, 'utf8'));
+    if (st.latest) {
+      const at = Date.parse(st.latest.at);
+      if (at && Date.now() - at < max && !badTokens.has(st.latest.token)) {
+        pendingToken = st.latest.token; pendingAt = at;
+        if (st.latest.roleid && !ROLEID) ROLEID = String(st.latest.roleid);
+        return pendingToken;
+      }
+    }
+  } catch {}
+  return null;
+}
+
+async function ensureProxy() {
+  if (proxyStarted && proxy) return proxy;
+  proxy = new MitmProxy({ port: MITM_PORT, certDir: CERT_DIR, upstream: UPSTREAM });
+  proxy.on('token', (t) => {
+    pendingToken = t; pendingAt = Date.now();
+    saveTokenStore(t, ROLEID);
+    if (!session) session = { token: t };
+    const ws = tokenWaiters.splice(0);
+    ws.forEach((fn) => { try { fn(t); } catch {} });
+  });
+  proxy.on('roleid', (r) => {
+    if (!ROLEID) { ROLEID = r; console.log('  已从抓包里取到 roleid', r); emit('roleid', { roleid: r }); }
+  });
+  proxy.on('connect', (h) => { if (h.includes('wahlap')) { console.log('  连接', h); emit('connect', { host: h }); } });
+  if (!proxy.loadCert(HOST)) console.log('  !! 证书没加载：' + CERT_DIR);
+  await proxy.start();
+  proxyStarted = true;
+  return proxy;
+}
 
 // 接管系统代理（幂等）：PAC 服务 + 系统代理开关都由平台后端负责
 async function takeOverSystemProxy() {
@@ -644,79 +702,65 @@ function proxyOverride() {
 async function waitToken(seconds) {
   tokenAttempts++;
   emit('login', { phase: 'attempt', attempt: tokenAttempts });
-  proxy = new MitmProxy({ port: MITM_PORT, certDir: CERT_DIR, upstream: UPSTREAM });
-  proxy.on('token', (t) => { if (!session) session = { token: t }; });
-  proxy.on('roleid', (r) => {
-    if (!ROLEID) {
-      ROLEID = r;
-      console.log('  已从抓包里取到 roleid', r);
-      emit('roleid', { roleid: r });
-    }
-  });
-  // 诊断：任何一次握手/连接目标都打出来，能立刻看出小程序有没有走代理、证书有没有加载上
-  proxy.on('connect', (h) => {
-    if (h.includes('wahlap')) {
-      console.log('  连接', h);
-      emit('connect', { host: h });
-    }
-  });
-  if (!proxy.loadCert(HOST)) console.log('  !! 证书没加载：' + CERT_DIR);
-  await proxy.start();
+  // 幂等：已经是本工具在管就直接复用，不重置
+  await takeOverSystemProxy();
+  await ensureProxy();
   const ov = proxyOverride();
-  if (ov.active) {
+  if (ov.active && ov.kind !== 'ours') {
     console.log('  !! 系统生效的代理不是本工具：' + ov.text);
     console.log('  !! 请先停止 Shadowrocket / Tailscale / Clash 这类 VPN，再重新开始');
     emit('proxy', { phase: 'on', mode: activeOpts.proxyMode || 'pac', targets: sysproxy ? sysproxy.targets || [] : [], foreign: true, foreignText: ov.text });
   }
-  console.log('>>> 请在微信里打开「音游街 → 音乐魔方」并点开任意曲目详情（等待 token，最多 ' + seconds + ' 秒）<<<');
-  emit('login', { phase: 'waiting', seconds });
-  const t0 = Date.now();
-  let lastRemind = 0;
-  let lastWaitEmit = 0;
-  while (!session && Date.now() - t0 < seconds * 1000) {
-    const left = seconds - Math.floor((Date.now() - t0) / 1000);
-    if (left > 0 && Date.now() - lastWaitEmit > 14000) {
-      lastWaitEmit = Date.now();
-      emit('login', { phase: 'waiting', seconds, left, proxy: (() => { try { return sysproxy ? sysproxy.diagnose() : ''; } catch { return ''; } })() });
+  // 1) 已经有新鲜 token（broker 截的 / 上一轮留下的）→ 直接用，不重新截包
+  const cached = freshToken();
+  if (cached) {
+    session = { token: cached };
+    console.log('  ✅ 热加载已有 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），跳过截包');
+    emit('login', { phase: 'captured', roleid: ROLEID });
+  } else {
+    console.log('>>> 请在微信里把「音游街」完全关掉再打开（进首页即可，不必点歌曲；等待 token，最多 ' + seconds + ' 秒）<<<');
+    emit('login', { phase: 'waiting', seconds });
+    const t0 = Date.now();
+    let lastRemind = 0;
+    let lastWaitEmit = 0;
+    while (!session && Date.now() - t0 < seconds * 1000) {
+      const left = seconds - Math.floor((Date.now() - t0) / 1000);
+      if (left > 0 && Date.now() - lastWaitEmit > 14000) {
+        lastWaitEmit = Date.now();
+        emit('login', { phase: 'waiting', seconds, left, proxy: (() => { try { return sysproxy ? sysproxy.diagnose() : ''; } catch { return ''; } })() });
+      }
+      if (left <= 240 && Date.now() - lastRemind > 60000) {
+        lastRemind = Date.now();
+        const state = (() => { try { return sysproxy ? sysproxy.diagnose() : '（未接管）'; } catch { return '读不出来'; } })();
+        console.log('  等 token 中，还剩 ' + left + ' 秒；系统代理：' + state);
+      }
+      await sleep(200);
     }
-    if (left <= 240 && Date.now() - lastRemind > 60000) {
-      lastRemind = Date.now();
-      const state = (() => {
-        try { return sysproxy ? sysproxy.diagnose() : '（未接管）'; } catch { return '读不出来'; }
-      })();
-      console.log('  等 token 中，还剩 ' + left + ' 秒；系统代理：' + state);
+    // token 与 roleid 是一起来自同一份抓包，roleid 可能晚一条请求才出现，给 5 秒宽限
+    if (session && !ROLEID) {
+      const t1 = Date.now();
+      while (!ROLEID && Date.now() - t1 < 5000) await sleep(100);
     }
-    await sleep(200);
   }
-  // token 与 roleid 是一起来自同一份抓包，roleid 可能晚一条请求才出现，给 5 秒宽限
-  if (session && !ROLEID) {
-    const t1 = Date.now();
-    while (!ROLEID && Date.now() - t1 < 5000) await sleep(100);
-  }
-  try { proxy.stop(); } catch {}
-  proxy = null;
-  // 没截到（或只截到 token 没截到 roleid）：系统代理留着不动，
-  // 重试时 new 一次 MITM 就接着用（端口还是同一个，PAC 不用重建）
   if (!session || !ROLEID) {
     const why = session ? '没从抓包里取到 roleid' : 'TIMEOUT';
     session = null;
     emit('login', { phase: why === 'TIMEOUT' ? 'timeout' : 'no-roleid', seconds });
     throw new Error(why);
   }
-  // 先喊一声，别让人以为窗口卡住了（主人 m02260）
+  // 先喊一声，别让人以为窗口卡住了
   const hhmmss = new Date().toTimeString().slice(0, 8);
   console.log('');
   console.log('==================================================');
   console.log('  ✅ 已截到登录态（' + hhmmss + '）');
-  console.log('  ⚠ 现在请立刻退出小程序（返回微信首页即可，别让它在后台刷新）');
+  console.log('  ⚠ 现在请退出小程序（返回微信首页即可）');
   console.log('     原因：服务端每秒只放行约 7~8 个请求，抓取和它抢同一份配额，');
   console.log('     小程序留在前台会拿到「请求太快了」，表现出来就是界面加载不全。');
   console.log('  ⏱ 抓取约 1-3 分钟（视记录数），进度会在下面实时打出来；期间别关这个窗口');
+  console.log('  ♻ MITM 与系统代理保持开启：抓取途中 token 过期会自动热加载，不用重启');
   console.log('==================================================');
   console.log('');
   emit('login', { phase: 'captured', roleid: ROLEID });
-  // 两样都齐了才还原系统代理：MITM 已停，代理还指着会造成后续请求卡到超时
-  releaseSystemProxy();
   // 让小程序把手上那批在途请求跑完再开始抢配额（否则它会被我们挤成「加载不全」）
   const cd = Number(activeOpts && activeOpts.cooldown);
   const wait = Number.isFinite(cd) && cd >= 0 ? cd : 5;
@@ -728,14 +772,20 @@ async function waitToken(seconds) {
 }
 
 async function recoverToken() {
-  console.log('!! token 过期，重新等一次');
   emit('token', { phase: 'expired', count: expired });
+  if (session && session.token) badTokens.add(session.token);
   session = null;
-  // 抓取阶段系统代理已经还原过了；不重新接管的话，新起的 MITM 根本收不到任何流量
-  restoredOnce = false;
-  await takeOverSystemProxy();
+  // 2) 热加载：MITM 一直活着，新 token 可能是刚才小程序自己刷的，也可能是 token-store 里的
+  const cached = freshToken();
+  if (cached) {
+    session = { token: cached };
+    console.log('!! token 过期 → 热加载新 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），抓取继续，不重启');
+    return;
+  }
+  console.log('!! token 过期，等小程序刷新（MITM / 系统代理保持不动，不重新截包）');
+  const perTry = (activeOpts && activeOpts.waitSeconds) || 300;
   for (let i = 0; i < 5; i++) {
-    try { await waitToken(300); return; } catch (e) { console.log('  这次没等到（' + e.message + '），继续等'); }
+    try { await waitToken(perTry); return; } catch (e) { console.log('  这次没等到（' + e.message + '），继续等'); }
   }
   throw new Error('一直没等到 token');
 }
@@ -1517,6 +1567,13 @@ async function main() {
   const concurrency = resolveConcurrency(opts.concurrency);
   const months = resolveMonths(opts.since);
   if (opts.token) session = { token: opts.token };
+  else {
+    const cached = freshToken(10 * 60 * 1000);
+    if (cached) {
+      session = { token: cached };
+      console.log('  用 token-store 里的新鲜 token 直接开抓（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的）');
+    }
+  }
   // 只做证书自检，不抓数据（排查用）
   if (opts.caOnly) { ensureRootCA(opts.noCa); console.log('证书检查通过'); return; }
 
@@ -1585,7 +1642,7 @@ async function main() {
     }
     if (!session) throw new Error('一直没等到 token');
   } else {
-    console.log('  用命令行给的 token 直接开抓');
+    console.log('  已有 token，直接开抓（不再截包）');
   }
 
   emit('phase', { name: 'player' });
