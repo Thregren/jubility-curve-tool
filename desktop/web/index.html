@@ -4,75 +4,54 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>音游街 · 游玩记录与透视报告</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231d2b4f'/%3E%3Cpath d='M14 42c7-2 9-16 18-16s10 10 18 8' stroke='%237fb2ff' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='26' r='4' fill='%23ffd479'/%3E%3C/svg%3E">
+<title>Jubeat 游玩透视</title>
 <link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
 </head>
 <body>
-<div class="shell">
-  <aside class="rail">
+<header class="toolbar">
+  <div class="frame toolbar-inner">
     <div class="brand">
-      <div class="mark" aria-hidden="true">街</div>
-      <div class="brand-text">
-        <strong>音游街</strong>
-        <span>游玩记录与透视报告</span>
-      </div>
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <strong>Jubeat 游玩透视</strong>
     </div>
-
-    <nav aria-label="步骤">
-      <ol class="steps" id="steps"></ol>
-    </nav>
-
-    <div class="rail-foot">
-      <div class="env-line"><span class="dot" id="envDot"></span><span id="envText">正在连接本地服务…</span></div>
-      <div class="rail-actions">
-        <button class="text-btn" type="button" data-action="quit">退出程序</button>
-        <span class="ver" id="versionText"></span>
-      </div>
+    <div class="toolbar-tools">
+      <span class="connection"><span class="connection-dot" id="connectionDot"></span><span id="connectionText" role="status">正在连接</span></span>
+      <button class="button compact" type="button" id="logToggle" aria-expanded="false" aria-controls="logPanel">
+        <span class="terminal-icon" aria-hidden="true">›_</span>
+        运行日志 <span class="log-count" id="logCount" hidden></span>
+      </button>
     </div>
-  </aside>
+  </div>
+</header>
 
-  <main class="main">
-    <header class="topbar">
-      <div class="topbar-left">
-        <span class="crumb" id="crumb">环境检查</span>
-        <span class="pill" id="platformChip" hidden></span>
-      </div>
-      <div class="topbar-right">
-        <button class="ghost-btn" type="button" id="logToggle" aria-expanded="false">
-          <span class="log-ico" aria-hidden="true"></span>
-          运行日志
-          <span class="badge" id="logCount">0</span>
-        </button>
-      </div>
-    </header>
-
-    <div class="scroll">
-      <section class="view" id="view" aria-live="polite">
-        <div class="loading-card">
-          <span class="spinner big" aria-hidden="true"></span>
-          <p>正在连接本地服务…</p>
-        </div>
-      </section>
-      <footer class="foot">
-        <span>联网读取记录 · 在本机生成离线报告</span>
-      </footer>
-    </div>
-
-    <section class="logs" id="logPanel" hidden aria-label="运行日志">
-      <div class="logs-head">
-        <strong>运行日志</strong>
-        <div class="logs-tools">
-          <button class="text-btn" type="button" id="copyLogs">复制</button>
-          <button class="text-btn" type="button" id="closeLogs">收起</button>
-        </div>
-      </div>
-      <pre class="logs-body" id="logBody"></pre>
+<main class="frame workspace">
+  <nav aria-label="报告生成流程">
+    <ol class="steps" id="steps"></ol>
+  </nav>
+  <div id="view">
+    <section class="surface loading">
+      <span class="spinner" aria-hidden="true"></span>
+      <h1>正在连接本地服务</h1>
     </section>
-  </main>
-</div>
+  </div>
+  <footer class="workspace-footer">
+    <div class="build-info"><span id="platformText" hidden></span><span id="versionText" hidden></span></div>
+    <button class="button quiet compact" type="button" data-action="quit" disabled>退出程序</button>
+  </footer>
+</main>
+
+<section class="log-panel" id="logPanel" hidden aria-labelledby="logTitle">
+  <header>
+    <h2 id="logTitle" tabindex="-1">运行日志</h2>
+    <div class="log-tools">
+      <button class="button compact log-button" type="button" id="copyLogs">复制日志</button>
+      <button class="button compact log-button" type="button" id="closeLogs">收起</button>
+    </div>
+  </header>
+  <div class="log-body" id="logBody" tabindex="0" role="region" aria-label="日志内容"></div>
+</section>
 
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="/app.js"></script>
 </body>
 </html>

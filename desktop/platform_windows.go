@@ -76,7 +76,7 @@ func openAppWindow(raw, profile string) bool {
 			"--user-data-dir="+profile,
 			"--no-first-run",
 			"--no-default-browser-check",
-			"--window-size=1240,920",
+			"--window-size=1000,560",
 			"--disable-features=Translate,MediaRouter",
 		)
 		configureProc(cmd)

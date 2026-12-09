@@ -1,159 +1,182 @@
 (() => {
   'use strict';
 
-  const STEPS = [
-    { title: '环境检查', desc: '查看本机状态' },
-    { title: '信任证书', desc: '确认系统信任' },
-    { title: '打开小程序', desc: '冷启动一次即可' },
-    { title: '获取与生成', desc: '读取记录、生成报告' },
-    { title: '完成', desc: '查看归档文件' },
-  ];
+  const STEPS = ['环境检查', '证书信任', '打开小程序', '获取记录', '报告归档'];
+  const STAGE_INDEX = { welcome: 0, cert: 1, wechat: 2, reopen: 2, capture: 3, done: 4 };
+  const RETRY = {
+    check: [0, '重新检查环境'],
+    cert: [1, '重试证书操作'],
+    capture: [3, '重新开始抓取'],
+    render: [3, '用现有记录重新生成'],
+  };
+  const PIPELINE = ['等待登录', '读取记录', '补全详情', '生成报告'];
+  const ICONS = {
+    arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    shield: '<path d="M12 22s7-3.5 7-10V5l-7-3-7 3v7c0 6.5 7 10 7 10Z"/><path d="m9 12 2 2 4-4"/>',
+    pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
+    chat: '<path d="M20 11a7 7 0 0 1-7 7H9l-5 3 1.5-5.5A7 7 0 0 1 9 4h4a7 7 0 0 1 7 7Z"/><path d="M8 11h.01m4 0h.01m4 0h.01"/>',
+    folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    report: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 17v-3m4 3v-5m4 5v-2"/>',
+    table: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9m6-9v9"/>',
+    code: '<path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/>',
+    alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+  };
 
-  const STAGE_INDEX = { welcome: 0, cert: 1, wechat: 2, reopen: 2, capture: 3, done: 4, error: 0 };
-  const RETRY_LABEL = { cert: '重试安装', capture: '重新开始等待', render: '用现有快照重新生成', check: '重新检查环境' };
-
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-
-  let state = null;
-  let lastKey = '';
-  let toastTimer = 0;
-  let pollTimer = 0;
-  let connected = false;
-
+  const $ = (selector, root = document) => root.querySelector(selector);
   const view = $('#view');
+  const steps = $('#steps');
   const logPanel = $('#logPanel');
   const logBody = $('#logBody');
+  const logToggle = $('#logToggle');
   const toastEl = $('#toast');
+  const demo = new URLSearchParams(location.search).has('demo');
+  let state;
+  let connected = false;
+  let lastViewKey;
+  let lastStepKey;
+  let lastLog;
+  let logOpener;
+  let toastTimer;
+  let actionPending = false;
 
-  init();
+  document.addEventListener('click', onClick);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !logPanel.hidden) toggleLogs(false);
+  });
+  logToggle.addEventListener('click', () => toggleLogs(logPanel.hidden, logToggle));
+  $('#closeLogs').addEventListener('click', () => toggleLogs(false));
+  $('#copyLogs').addEventListener('click', () => {
+    const lines = (state?.logs || []).map((line) => `${line.at} [${line.level}] ${line.text}`);
+    copyText(lines.join('\n'));
+  });
 
-  function init() {
-    document.addEventListener('click', onClick);
-    document.addEventListener('change', onChange);
-    $('#logToggle').addEventListener('click', () => toggleLogs());
-    $('#closeLogs').addEventListener('click', () => toggleLogs(false));
-    $('#copyLogs').addEventListener('click', copyLogs);
-    setInterval(tick, 350);
-    poll();
-    schedulePoll();
-  }
-
-  function schedulePoll() {
-    clearTimeout(pollTimer);
-    const delay = document.hidden ? 1600 : 650;
-    pollTimer = setTimeout(async () => {
-      await poll();
-      schedulePoll();
-    }, delay);
-  }
-
-  // 调试用：?demo=capture 可以静态查看抓取页，不触发任何真实操作
-  const DEMO = new URLSearchParams(location.search).get('demo');
-  function demoState() {
-    return {
-      stage: 'capture', phase: 'capturing', busy: true, progress: 33,
-      substage: '补全详情 50/1145', version: 'v1.4.0', serverTime: Date.now(),
-      env: { platform: 'darwin', method: 'networksetup', cert: { installed: true, trusted: true }, proxy: { foreign: false, targets: [] }, wechat: true, ports: {}, browser: true },
-      run: { tokenCaptured: true, playerName: 'Thregren', records: 1145, details: 50, detailTotal: 1145, elapsed: 28, eta: 610, attempts: 1, months: 14, monthTotal: 14 },
+  renderSteps();
+  if (demo) {
+    receiveState({
+      stage: 'capture', phase: 'capturing', busy: true, progress: 46,
+      substage: '正在补全每局详情', version: '1.5.0',
+      env: { checked: true, platformText: 'macOS', cert: { installed: true }, proxy: {} },
+      run: { tokenCaptured: true, playerName: 'Jubeat 玩家', records: 1145, details: 538, detailTotal: 1145, elapsed: 83, eta: 95, attempts: 1 },
       logs: [
-        { t: '15:04:00', level: 'info', text: '记录合计 1145' },
-        { t: '15:04:00', level: 'info', text: '开始补全 1145 条详情' },
+        { at: '15:04:00', level: 'info', text: '已读取 1,145 条游玩记录' },
+        { at: '15:04:02', level: 'info', text: '开始补全记录详情' },
       ],
-    };
+    });
+  } else {
+    poll();
+    setInterval(updateCountdown, 300);
   }
 
   async function poll() {
-    if (DEMO) { state = demoState(); render(); return; }
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const next = await res.json();
-      connected = true;
-      state = next;
-      render();
-    } catch (err) {
+      const response = await fetch('/api/state', { cache: 'no-store' });
+      if (!response.ok) throw new Error('状态读取失败');
+      receiveState(await response.json());
+    } catch {
       connected = false;
-      updateEnvDot();
+      renderConnection();
+      if (!state) {
+        view.innerHTML = `<section class="surface loading">
+          ${icon('alert')}<h1>暂时无法连接本地服务</h1><p>正在重试。若一直无法连接，请重新打开程序。</p>
+        </section>`;
+      }
+    } finally {
+      setTimeout(poll, document.hidden ? 1600 : 650);
     }
   }
 
-  async function act(name, btn) {
-    if (!name) return;
-    if (btn) btn.disabled = true;
+  function receiveState(next) {
+    connected = true;
+    renderConnection();
+    if (state?.rev > next.rev) return;
+    const previousStage = state?.stage;
+    state = next;
+    render(previousStage);
+  }
+
+  async function act(action, button) {
+    if (demo) {
+      toast('当前是界面预览');
+      return;
+    }
+    if (actionPending) return;
+    actionPending = true;
+    button.setAttribute('aria-disabled', 'true');
     try {
-      const res = await fetch('/api/action', {
+      const response = await fetch('/api/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: name }),
+        body: JSON.stringify({ action }),
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || body.ok === false) {
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || body.ok === false) {
         toast(body.error || '操作没有成功', true);
       } else if (body.state) {
-        state = body.state;
-        render(true);
+        receiveState(body.state);
       }
-    } catch (err) {
+    } catch {
       toast('本地服务没有响应，请重新打开程序', true);
     } finally {
-      if (btn && btn.isConnected) btn.disabled = false;
-      setTimeout(poll, 220);
+      button.removeAttribute('aria-disabled');
+      actionPending = false;
     }
   }
 
   function onClick(event) {
-    const actionEl = event.target.closest('[data-action]');
-    if (actionEl) {
+    const action = event.target.closest('[data-action]');
+    if (action) {
       event.preventDefault();
-      act(actionEl.getAttribute('data-action'), actionEl);
-      return;
+      if (!action.disabled && action.getAttribute('aria-disabled') !== 'true') act(action.dataset.action, action);
     }
-    const copyEl = event.target.closest('[data-copy]');
-    if (copyEl) {
-      copyText(copyEl.getAttribute('data-copy'));
-      return;
-    }
-    if (event.target.closest('[data-open-logs]')) {
-      toggleLogs(true);
-    }
+    const copy = event.target.closest('[data-copy]');
+    if (copy) copyText(copy.dataset.copy);
+    const openLogs = event.target.closest('[data-open-logs]');
+    if (openLogs) toggleLogs(true, openLogs);
   }
 
-  function onChange(event) {
-    if (event.target.matches('.check input')) {
-      const btn = $('#wxNext');
-      const foreign = !!(state && state.env && state.env.proxy && state.env.proxy.foreign);
-      if (btn) btn.disabled = !['ckLogin', 'ckVpn', 'ckMini'].every((id) => {
-        const el = document.getElementById(id);
-        return el && el.checked;
-      }) || foreign || !!(state && state.busy);
-    }
-  }
-
-  function render(force) {
-    if (!state) return;
+  function render(previousStage) {
     const key = viewKey(state);
-    if (force || key !== lastKey) {
-      lastKey = key;
+    if (key !== lastViewKey) {
+      const sameStage = previousStage === state.stage;
+      const active = view.contains(document.activeElement) ? document.activeElement : null;
+      const openFolds = sameStage ? [...view.querySelectorAll('details[open]')].map((fold) => fold.id) : [];
+      lastViewKey = key;
       view.innerHTML = viewFor(state);
+      openFolds.forEach((id) => { document.getElementById(id).open = true; });
+      if (active) {
+        const replacement = sameStage && [...view.querySelectorAll('button, summary')].find((element) =>
+          (active.dataset.action && active.dataset.action === element.dataset.action) ||
+          (active.id && active.id === element.id));
+        (replacement && !replacement.disabled ? replacement : $('h1', view))?.focus({ preventScroll: sameStage });
+      }
     }
     renderSteps();
-    renderTop();
-    updateLive();
+    setOptionalText('platformText', state.env.platformText);
+    setOptionalText('versionText', state.version && ('v' + state.version.replace(/^v/, '')));
+    $('[data-action="quit"]').disabled = false;
+    if (state.stage === 'capture') updateCapture(state);
     renderLogs();
   }
 
   function viewKey(s) {
-    const busyKey = (s.stage === 'welcome' || s.stage === 'cert') ? String(s.busy) : '';
-    const proxyKey = s.env && s.env.proxy ? [s.env.proxy.foreign, s.env.proxy.stale].join(',') : '';
-    const portKey = s.env && s.env.ports ? [s.env.ports.mitmBusy, s.env.ports.pacBusy].join(',') : '';
-    return [s.stage, busyKey, proxyKey, portKey, s.error ? s.error.message : '', s.output ? s.output.dir : '', String(s.env.checked)].join('|');
+    const { env, stage, busy, phase, error, output } = s;
+    switch (stage) {
+      case 'capture': return JSON.stringify([stage, env.proxy.foreign, env.proxy.foreignText]);
+      case 'cert': return JSON.stringify([stage, busy, phase, busy && s.substage, env.cert]);
+      case 'wechat':
+      case 'reopen': return JSON.stringify([stage, busy, env.wechat, env.proxy.foreign, env.proxy.foreignText]);
+      case 'done': return JSON.stringify([stage, busy, output, env.data]);
+      case 'error': return JSON.stringify([stage, busy, phase, error]);
+      default: return JSON.stringify([stage, busy, phase, env.checked, env.node, env.proxy.foreign]);
+    }
   }
 
   function viewFor(s) {
     switch (s.stage) {
       case 'cert': return certView(s);
-      case 'wechat': return wechatView(s);
+      case 'wechat':
       case 'reopen': return wechatView(s);
       case 'capture': return captureView(s);
       case 'done': return doneView(s);
@@ -162,509 +185,340 @@
     }
   }
 
-  // ---------- 视图 ----------
-
-  function welcomeView(s) {
-    const checking = s.busy && s.phase === 'checking';
-    const failed = s.error && !checking;
-    return `
-    <div class="panel">
-      <div class="eyebrow">音游街 · 游玩记录与成绩分析</div>
-      <h1>把「音游街」的游玩记录<br>整理成离线透视报告</h1>
-      <p class="lead">确认本机环境后，程序会临时使用系统代理等待小程序登录态，再联网读取游玩记录。
-      透视报告、CSV 和记录快照保存在本机。</p>
-
-      ${checking ? `
-        <div class="notice info" role="status">
-          <span class="ico"><span class="spinner" style="width:11px;height:11px;border-width:2px"></span></span>
-          <div><strong>正在检查本机环境</strong><br>此时还未开始等待登录态或读取记录。</div>
-        </div>` : ''}
-
-      ${failed ? `
-        <div class="notice danger">
-          <span class="ico">!</span>
-          <div><strong>${esc(s.error.message)}</strong><br>${esc(s.error.hint || '')}</div>
-        </div>` : ''}
-
-      ${!checking && !failed ? `
-        <div class="grid three" style="margin-top:22px">
-          ${featureCard('单文件 HTML 报告', '双击 report.html 即可在浏览器里离线查看，无需运行本程序。')}
-          ${featureCard('交叉表与 best60', '可自选行、列和指标，也可查看 best60 构成、目标规划和谱面库。')}
-          ${featureCard('CSV 数据表', '归档的 pivot/ 目录包含明细、谱面库、best60 和常用交叉表。')}
-        </div>` : ''}
-
-      <div class="notice">
-        <span class="ico">!</span>
-        <div><strong>开始前请先停止 VPN / 代理软件</strong><br>
-        这类软件可能覆盖系统代理，导致程序收不到小程序请求。</div>
-      </div>
-
-      <div class="actions">
-        <button class="btn primary" data-action="check" ${s.busy ? 'disabled' : ''}>
-          ${s.busy ? '<span class="spinner"></span> 正在检查' : (failed ? '重新检查环境' : '开始检查环境')}
-        </button>
-        <span class="muted">${s.env.checked && s.env.cert && s.env.cert.installed ? '已检测到受信任的根证书' : '环境检查会确认是否需要安装根证书'}</span>
-      </div>
-
-      <details class="fold">
-        <summary>程序会改动哪些设置？</summary>
-        <div class="body">
-          等待小程序请求时，程序会临时修改系统代理，并在该环节结束后尝试还原。
-          根证书的信任不会随代理还原而撤销；完成页提供撤销入口。报告和记录快照保存在本机。
-        </div>
-      </details>
-    </div>`;
+  function renderConnection() {
+    $('#connectionDot').classList.toggle('online', connected);
+    const label = $('#connectionText');
+    const text = connected ? '本地服务已连接' : '本地服务未连接';
+    if (label.textContent !== text) label.textContent = text;
   }
 
-  function featureCard(title, text) {
-    return `<div class="card"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>`;
+  function setOptionalText(id, value) {
+    const element = document.getElementById(id);
+    element.textContent = value || '';
+    element.hidden = !value;
   }
-
-  function certView(s) {
-    const installed = !!(s.env.cert && s.env.cert.installed);
-    const present = !!(s.env.cert && s.env.cert.present);
-    return `
-    <div class="panel">
-      <div class="eyebrow">第 2 步 · 证书信任</div>
-      <h1>确认系统是否信任<br>本工具的根证书</h1>
-      <p class="lead">读取音游街小程序的登录态需要系统信任本工具生成的根证书。
-      「证书文件已生成」不代表系统已信任，请查看下面的两项状态。</p>
-
-      <div class="status-grid">
-        <div class="status-row"><span class="label">证书文件</span><span class="value ${present ? 'ok' : 'warn'}">${present ? '已生成' : '尚未生成'}</span></div>
-        <div class="status-row"><span class="label">系统信任</span><span class="value ${installed ? 'ok' : 'warn'}">${installed ? '已信任' : '未信任'}</span></div>
-      </div>
-      ${s.env.cert && s.env.cert.desc ? `<div class="cert-finger">${esc(s.env.cert.desc)}</div>` : ''}
-
-      ${installed ? `
-        <div class="notice ok"><span class="ico">✓</span><div><strong>已检测到系统信任</strong><br>无需重复安装。</div></div>
-        <div class="actions">
-          <button class="btn primary" data-action="wechat-ready" ${s.busy ? 'disabled' : ''}>继续</button>
-          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查环境</button>
-        </div>` : `
-        <div class="notice">
-          <span class="ico">!</span>
-          <div><strong>安装时，系统可能要求授权</strong><br>
-          请核对系统提示中的证书名称和操作；只有确认愿意信任此证书时才授权，否则可以取消。</div>
-        </div>
-        <div class="actions">
-          <button class="btn primary" data-action="install-cert" ${s.busy ? 'disabled' : ''}>
-            ${s.busy ? '<span class="spinner"></span> 正在处理…' : '安装根证书'}
-          </button>
-          <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查环境</button>
-          ${s.busy ? '<button class="btn ghost" data-action="cancel">取消</button>' : ''}
-        </div>`}
-
-      <details class="fold">
-        <summary>证书说明与安装排查</summary>
-        <div class="body">
-          证书名称是 <code>YYJ Extractor Root CA</code>。程序在等待音游街小程序请求时使用它；
-          安装后，系统信任会保留，除非另行撤销。完成页提供「撤销根证书信任」入口。
-          <br><br>如果安装状态不确定，请先重新检查。下方如有手动安装命令，同样会更改系统信任设置，请确认后再使用。
-          ${s.env.cert && s.env.cert.manual ? `
-          <div class="copy-cmd"><code>${esc(s.env.cert.manual)}</code>
-          <button class="icon-btn" data-copy="${esc(s.env.cert.manual)}">复制</button></div>` : `
-          <p class="muted">目前没有可显示的手动安装命令。</p>`}
-        </div>
-      </details>
-    </div>`;
-  }
-
-  function wechatView(s) {
-    const wx = s.env && s.env.wechat;
-    return `
-    <div class="panel">
-      <div class="eyebrow">第 3 步 · 打开小程序</div>
-      <h1>把「音游街」<br>关掉再打开</h1>
-      <p class="lead">登录态是小程序<strong>冷启动时自己申请</strong>的，<strong>不需要点任何歌曲</strong>。完全关掉再重新打开，停在首页就行。</p>
-
-      <div class="guide">
-        ${guideItem(1, '完全关闭「音游街」', '点右上角「···」→「关闭」，或从微信最近使用里划掉。')}
-        ${guideItem(2, '重新打开「音游街」', '进到首页即可，不必进音乐魔方，也不用点曲目详情。')}
-        ${guideItem(3, '回到本窗口点「开始抓取」', '程序会自动截到登录态，然后读取记录并生成报告。')}
-      </div>
-
-      <div class="notice info">
-        <span class="ico">i</span>
-        <div><strong>10 分钟内刚抓过？可以直接开始</strong><br>
-        程序会优先复用 <code>data/token-store.json</code> 里的新鲜登录态，连小程序都不用开。</div>
-      </div>
-
-      ${wx ? '' : `
-        <div class="notice">
-          <span class="ico">!</span>
-          <div><strong>未检测到本机微信正在运行</strong><br>请在这台电脑上打开并登录微信，再继续。</div>
-        </div>`}
-
-      <div class="actions">
-        <button class="btn primary" data-action="start" ${s.busy ? 'disabled' : ''}>开始抓取</button>
-        <button class="btn" data-action="check" ${s.busy ? 'disabled' : ''}>重新检查环境</button>
-      </div>
-
-      <details class="fold">
-        <summary>为什么不用点歌曲了？</summary>
-        <div class="body">
-          小程序在冷启动时就会调用 <code>wx.login()</code> 换取登录态，跟点不点歌曲无关。
-          只要它是被重新打开的（不是从后台切回来复用旧会话），程序就能截到。
-        </div>
-      </details>
-    </div>`;
-  }
-
-  function guideItem(n, title, text) {
-    return `<div class="guide-item"><div class="guide-num">${n}</div><div class="guide-body"><strong>${esc(title)}</strong><span>${esc(text)}</span></div></div>`;
-  }
-
-  function captureView(s) {
-    const token = s.run.tokenCaptured;
-    const foreign = !!(s.env.proxy && s.env.proxy.foreign);
-    const title = captureTitle(s);
-    return `
-    <div class="panel">
-      <div class="capture-head">
-        <div class="radar ${s.busy ? '' : 'idle'}"><span class="radar-core" data-live="radar">${token ? '✓' : '···'}</span></div>
-        <div class="grow">
-          <div class="eyebrow">第 4 步 · 获取记录</div>
-          <div class="capture-title" data-live="title">${esc(title)}</div>
-          <div class="capture-key">
-            <b data-live="sub">${esc(captureSubstage(s))}</b>
-            <span class="sep">·</span>
-            <b data-live="pct">${s.progress}%</b>
-          </div>
-          <div class="capture-meta">
-            <span data-live="playerWrap" ${s.run.playerName ? '' : 'hidden'}>玩家 <b data-live="playerName">${esc(s.run.playerName || '')}</b></span>
-            <span>记录 <b data-live="records">${num(s.run.records)}</b></span>
-            <span>用时 <b data-live="elapsed">0:00</b></span>
-            <span data-live="etaWrap" ${s.run.eta > 0 ? '' : 'hidden'}>剩余 <b data-live="eta">${duration(s.run.eta)}</b></span>
-            <span data-live="countdownWrap" ${s.run.deadline ? '' : 'hidden'}>等待 <b class="countdown" data-live="countdown">--:--</b></span>
-            <span data-live="attemptWrap" ${s.run.attempts > 1 ? '' : 'hidden'}>第 <b data-live="attempts">${s.run.attempts || 1}</b> 轮</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="bar ${s.busy ? 'live' : ''}"><i data-live="bar" style="width:${s.progress}%"></i></div>
-
-      <div class="pipeline" data-live="pipeline">
-        ${pipeStep('wait', '等待请求', s)}
-        ${pipeStep('crawl', '读取记录', s)}
-        ${pipeStep('details', '读取详情', s)}
-        ${pipeStep('render', '生成 HTML', s)}
-      </div>
-
-      ${foreign ? `<div class="hint warn">检测到第三方代理：${esc(s.env.proxy.foreignText || 'VPN')}，可能截不到登录态</div>` : ''}
-
-      <div class="activity" data-live="activity">${activityHtml(s)}</div>
-
-      <div class="actions">
-        ${s.busy ? '<button class="btn danger" data-action="cancel">取消本次操作</button>' : ''}
-        <button class="btn ghost" data-open-logs>查看完整日志</button>
-      </div>
-    </div>`;
-  }
-
-  function captureTitle(s) {
-    if (s.phase === 'rendering') return s.progress >= 92 ? '正在归档报告和数据' : '从本机快照生成离线报告';
-    if ((s.substage && s.substage.indexOf('重新') >= 0) || s.run.deadline) return '等待小程序打开（冷启动）';
-    if (s.run.tokenCaptured) return '正在获取游玩记录';
-    if (s.progress <= 2) return s.busy ? '正在准备等待小程序冷启动' : '尚未开始';
-    return '等待小程序打开（冷启动）';
-  }
-
-  function captureSubstage(s) {
-    if (s.substage === '已截到登录态，微信可以退出了') return '已获取登录态，准备读取记录';
-    return s.substage || '准备中';
-  }
-
-  function pipeStep(key, label, s) {
-    const p = s.progress || 0;
-    let active = false;
-    let done = false;
-    if (key === 'wait') {
-      done = !!s.run.tokenCaptured || p >= 10;
-      active = !done;
-    } else if (key === 'crawl') {
-      done = p >= 32;
-      active = p >= 8 && p < 32;
-    } else if (key === 'details') {
-      done = p >= 66;
-      active = p >= 32 && p < 66;
-    } else {
-      done = p >= 100;
-      active = p >= 66 && p < 100;
-    }
-    return `<div class="pipe-step ${done ? 'done' : active ? 'active' : ''}"><span class="pdot"></span>${esc(label)}</div>`;
-  }
-
-  function activityHtml(s) {
-    const lines = (s.logs || []).filter((l) => l.level !== 'err').slice(-3);
-    if (!lines.length) return '<div class="line"><span class="x">等待第一条日志…</span></div>';
-    return lines.map((l) => `<div class="line"><span class="t">${esc(l.at)}</span><span class="x">${esc(l.text)}</span></div>`).join('');
-  }
-
-  function doneView(s) {
-    const out = s.output;
-    const stats = (out && out.stats) || s.env.data || {};
-    const files = (out && out.files) || [];
-    return `
-    <div class="panel">
-      <div class="done-hero">
-        <div>
-          <div class="eyebrow">完成</div>
-          <h1>报告已生成</h1>
-          <div class="summary-line">
-            ${stats.playerName ? `<span><b>${esc(stats.playerName)}</b></span>` : ''}
-            ${stats.records ? `<span>记录 <b>${num(stats.records)}</b>${stats.ePlays ? `（E ${num(stats.ePlays)} 另计）` : ''}</span>` : ''}
-            ${stats.charts ? `<span>谱面 <b>${num(stats.charts)}</b></span>` : ''}
-            ${stats.days ? `<span><b>${num(stats.days)}</b> 天</span>` : ''}
-            ${stats.first && stats.last ? `<span>${esc(stats.first)} ~ ${esc(stats.last)}</span>` : ''}
-          </div>
-        </div>
-        <div class="done-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
-      </div>
-
-      ${out && out.dir ? `
-        <div class="path-box">
-          <code title="${esc(out.dir)}">${esc(out.dir)}</code>
-          <button class="icon-btn" data-copy="${esc(out.dir)}">复制路径</button>
-        </div>` : ''}
-
-      <div class="files">
-        ${files.map(fileCard).join('')}
-      </div>
-
-      <div class="actions">
-        <button class="btn primary" data-action="open-report">打开透视报告</button>
-        <button class="btn" data-action="open-folder">打开归档文件夹</button>
-        <span class="spacer"></span>
-        <button class="btn ghost" data-action="again">准备再次获取</button>
-      </div>
-
-      <details class="fold">
-        <summary>不再使用？撤销根证书信任</summary>
-        <div class="body">
-          从系统信任区移除本工具的根证书，不会删除本地证书文件、游玩记录或报告。
-          <div class="actions" style="margin-top:12px">
-            <button class="btn sm danger" data-action="uninstall-cert">撤销根证书信任</button>
-          </div>
-        </div>
-      </details>
-    </div>`;
-  }
-
-  function fileCard(f) {
-    const ext = (f.name.split('.').pop() || '').toLowerCase();
-    const badge = f.kind === 'csv' ? 'CSV' : ext === 'html' ? 'HTML' : ext === 'json' ? 'JSON' : ext.toUpperCase();
-    let attrs = '';
-    if (f.kind === 'html') attrs = 'href="/asset/report.html" target="_blank" rel="noreferrer"';
-    else attrs = 'href="#" data-action="open-folder"';
-    const meta = f.count ? `${f.count} 个文件` : fmtSize(f.size);
-    return `<a class="file" ${attrs}>
-      <span class="ext ${esc(f.kind || ext)}">${esc(badge)}</span>
-      <span class="meta"><strong>${esc(f.label || f.name)}</strong><span>${esc(meta)}</span></span>
-      <span class="arrow">→</span>
-    </a>`;
-  }
-
-  function errorView(s) {
-    const e = s.error || { message: '出了点问题', hint: '' };
-    const label = RETRY_LABEL[e.retry] || '重试';
-    return `
-    <div class="error-card">
-      <div class="error-top">
-        <div class="error-ico">!</div>
-        <div style="min-width:0;flex:1">
-          <div class="eyebrow">操作中断</div>
-          <h2>当前步骤未完成</h2>
-          <div class="error-msg">${esc(e.message)}</div>
-          ${e.hint ? `<div class="error-hint">${esc(e.hint)}</div>` : ''}
-        </div>
-      </div>
-      <div class="actions">
-        <button class="btn primary" data-action="retry">${esc(label)}</button>
-        <button class="btn" data-action="restore">还原系统代理</button>
-        <button class="btn ghost" data-open-logs>查看日志</button>
-        <button class="btn ghost" data-action="check">重新检查环境</button>
-      </div>
-    </div>
-    <div class="panel" style="margin-top:16px">
-      ${e.retry === 'render' ? `
-      <h3>从现有记录快照重试</h3>
-      <p>此操作只尝试用本机快照生成并归档报告，不会重新等待小程序或联网读取游玩记录。若生成后未能归档，请查看日志并确认输出目录可写。</p>` : `
-      <h3>检查准备情况</h3>
-      <ul class="mini-list">
-        <li>确认本机微信已登录，且能打开「音游街」小程序（冷启动即可，不需要点歌曲）。</li>
-        <li>确认根证书信任状态，以及是否有 VPN 或其他代理覆盖系统设置。</li>
-        <li>如果等待超时，确认小程序是冷启动的（关掉再打开），再看运行日志。</li>
-      </ul>`}
-      <p>「还原系统代理」只尝试恢复运行前的代理设置，不会撤销证书信任或删除文件。</p>
-    </div>`;
-  }
-
-  // ---------- 实时更新 ----------
 
   function renderSteps() {
-    const active = activeIndex(state);
-    $('#steps').innerHTML = STEPS.map((step, i) => {
-      const done = i < active;
-      const on = i === active;
-      return `<li class="step ${done ? 'done' : ''} ${on ? 'active' : ''}">
-        <div class="step-dot">${done ? checkSvg() : i + 1}</div>
-        <div class="step-body"><div class="step-title">${esc(step.title)}</div><div class="step-desc">${esc(step.desc)}</div></div>
+    const failed = state?.stage === 'error';
+    const active = failed ? (RETRY[state.error?.retry]?.[0] ?? 0) : (STAGE_INDEX[state?.stage] ?? 0);
+    const finished = state?.stage === 'done';
+    const key = `${active}:${failed}:${finished}`;
+    if (key === lastStepKey) return;
+    lastStepKey = key;
+    steps.innerHTML = STEPS.map((label, index) => {
+      const current = index === active;
+      const done = index < active || finished;
+      const status = current ? (failed ? 'failed' : 'current') : done ? 'complete' : '';
+      return `<li class="step ${status}" ${current ? 'aria-current="step"' : ''}>
+        <span class="step-marker" aria-hidden="true">${done ? icon('check') : String(index + 1).padStart(2, '0')}</span>
+        <span>${label}${done ? '<span class="sr-only">（已完成）</span>' : ''}</span>
       </li>`;
     }).join('');
   }
 
-  function activeIndex(s) {
-    if (!s) return 0;
-    if (s.stage === 'error') {
-      const retry = s.error && s.error.retry;
-      if (retry === 'cert') return 1;
-      if (retry === 'check') return 0;
-      return 4;
-    }
-    return STAGE_INDEX[s.stage] ?? 0;
+  function icon(name) {
+    return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
   }
 
-  function checkSvg() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  function button(action, label, style = '', { symbol, disabled = false } = {}) {
+    return `<button class="button ${style}" type="button" data-action="${action}" ${disabled ? 'disabled' : ''}>
+      <span>${esc(label)}</span>${symbol === 'spinner' ? '<span class="spinner" aria-hidden="true"></span>' : symbol ? icon(symbol) : ''}
+    </button>`;
   }
 
-  function renderTop() {
-    const idx = activeIndex(state);
-    $('#crumb').textContent = STEPS[idx] ? STEPS[idx].title : '';
-    const chip = $('#platformChip');
-    if (state.env && state.env.platformText) {
-      chip.hidden = false;
-      chip.textContent = state.env.platformText;
-    } else {
-      chip.hidden = true;
-    }
-    $('#versionText').textContent = 'v' + (state.version || '');
-    updateEnvDot();
+  function heading(symbol, title, description, style = '') {
+    return `<div class="section-heading">
+      <span class="section-icon ${style}">${icon(symbol)}</span>
+      <h1 tabindex="-1">${title}</h1>
+      ${description ? `<p class="intro">${description}</p>` : ''}
+    </div>`;
   }
 
-  function updateEnvDot() {
-    const dot = $('#envDot');
-    const text = $('#envText');
-    dot.className = 'dot';
-    if (!connected) {
-      dot.classList.add('bad');
-      text.textContent = '本地服务已断开';
-      return;
-    }
-    if (!state) return;
-    if (state.error) {
-      dot.classList.add('bad');
-      text.textContent = '需要处理';
-      return;
-    }
-    if (state.busy) {
-      dot.classList.add('live');
-      text.textContent = state.phase === 'checking' ? '正在检查环境' : state.phase === 'installing' ? '正在处理证书' : state.phase === 'restoring' ? '正在还原代理' : '正在处理';
-      return;
-    }
-    if (state.env && state.env.checked) {
-      if (state.env.cert && state.env.cert.installed) {
-        dot.classList.add('ok');
-        text.textContent = '已检测到证书信任';
-      } else {
-        dot.classList.add('warn');
-        text.textContent = '未检测到证书信任';
-      }
-      return;
-    }
-    text.textContent = '等待环境检查';
+  function fold(id, label, contents) {
+    return `<details class="disclosure" id="${id}">
+      <summary id="${id}-summary">${label}</summary>
+      <div class="disclosure-body">${contents}</div>
+    </details>`;
   }
 
-  function updateLive() {
-    if (!state) return;
-    const s = state;
-
-    $$('[data-live="sub"]').forEach((el) => { el.textContent = captureSubstage(s); });
-    $$('[data-live="pct"]').forEach((el) => { el.textContent = Math.round(s.progress || 0) + '%'; });
-    $$('[data-live="bar"]').forEach((el) => { el.style.width = Math.max(0, Math.min(100, s.progress || 0)) + '%'; });
-    $$('[data-live="stageLabel"]').forEach((el) => { el.textContent = captureSubstage(s); });
-    $$('[data-live="records"]').forEach((el) => { el.textContent = num(s.run.records); });
-    $$('[data-live="details"]').forEach((el) => { el.textContent = `${num(s.run.details)} / ${num(s.run.detailTotal)}`; });
-    $$('[data-live="token"]').forEach((el) => { el.textContent = s.run.tokenCaptured ? '已获取' : '尚未获取'; });
-    $$('[data-live="elapsed"]').forEach((el) => { el.textContent = duration(s.run.elapsed); });
-    $$('[data-live="countdownWrap"]').forEach((el) => { el.hidden = !s.run.deadline; });
-    $$('[data-live="playerWrap"]').forEach((el) => { el.hidden = !s.run.playerName; });
-    $$('[data-live="playerName"]').forEach((el) => { el.textContent = s.run.playerName || ''; });
-    $$('[data-live="attemptWrap"]').forEach((el) => { el.hidden = !(s.run.attempts > 1); });
-    $$('[data-live="attempts"]').forEach((el) => { el.textContent = String(s.run.attempts || 1); });
-    $$('[data-live="title"]').forEach((el) => { el.textContent = captureTitle(s); });
-    $$('[data-live="radar"]').forEach((el) => { el.textContent = s.run.tokenCaptured ? '✓' : '···'; });
-    $$('[data-live="etaWrap"]').forEach((el) => { el.hidden = !(s.run.eta > 0); });
-    $$('[data-live="eta"]').forEach((el) => { el.textContent = duration(s.run.eta); });
-
-    const pipe = $('[data-live="pipeline"]');
-    if (pipe) {
-      const parts = [
-        ['wait', '等待请求'], ['crawl', '读取记录'], ['details', '读取详情'], ['render', '生成 HTML'],
-      ];
-      const p = s.progress || 0;
-      const stateOf = (key) => {
-        if (key === 'wait') return s.run.tokenCaptured || p >= 10 ? 'done' : 'active';
-        if (key === 'crawl') return p >= 32 ? 'done' : p >= 8 ? 'active' : '';
-        if (key === 'details') return p >= 66 ? 'done' : p >= 32 ? 'active' : '';
-        return p >= 100 ? 'done' : p >= 66 ? 'active' : '';
-      };
-      pipe.innerHTML = parts.map(([key, label]) => {
-        const st = stateOf(key);
-        return `<div class="pipe-step ${st}"><span class="pdot"></span>${label}</div>`;
-      }).join('');
-    }
-
-    const act = $('[data-live="activity"]');
-    if (act) act.innerHTML = activityHtml(s);
-
-    const badge = $('#logCount');
-    if (badge) badge.textContent = String((s.logs || []).length);
-    updateEnvDot();
+  function notice(message, kind = 'info') {
+    return `<div class="notice ${kind}">${icon(kind === 'info' ? 'info' : 'alert')}<div>${message}</div></div>`;
   }
 
-  function tick() {
-    if (!state) return;
-    const deadline = state.run && state.run.deadline;
-    if (!deadline) return;
-    const left = Math.round((deadline - Date.now()) / 1000);
-    $$('[data-live="countdown"]').forEach((el) => {
-      el.textContent = left > 0 ? clock(left) : '超时';
+  function meterArt() {
+    const heights = [18, 30, 23, 46, 62, 38, 74, 88, 61, 97, 81, 54, 69, 44, 60, 32, 41, 22];
+    return `<div class="meter-art" aria-hidden="true"><div class="meter-bars">${heights.map((height) =>
+      `<span class="meter-column" style="--level:${height}%"></span>`).join('')}</div></div>`;
+  }
+
+  function welcomeView(s) {
+    const checking = s.phase === 'checking';
+    return `<div class="stage-grid">
+      <section class="surface primary-pane">
+        ${heading('pulse', '生成游玩报告', '从音游街读取游玩记录，查看成绩趋势、best60 和谱面表现。报告生成后可以离线打开。')}
+        ${notice('请先暂停 VPN 或其他代理软件，再开始抓取。', 'warning')}
+        <div class="actions">
+          ${button('check', checking ? '正在检查环境' : '检查本机环境', 'primary', { symbol: checking ? 'spinner' : 'arrow', disabled: checking || s.busy })}
+        </div>
+        ${fold('system-settings', '程序会改动哪些系统设置？', '等待小程序请求时，程序会临时使用系统代理，并在操作结束后尝试还原。根证书的信任会保留，可在完成页撤销。')}
+      </section>
+      <aside class="context-pane" aria-labelledby="contents-title">
+        <h2 id="contents-title">归档内容</h2>
+        ${meterArt()}
+        <ul class="output-list">
+          <li>${icon('report')}<span>离线透视报告</span><span>HTML</span></li>
+          <li>${icon('table')}<span>游玩明细与交叉表</span><span>CSV</span></li>
+          <li>${icon('code')}<span>原始记录快照</span><span>JSON</span></li>
+        </ul>
+      </aside>
+    </div>`;
+  }
+
+  function certView(s) {
+    const { cert } = s.env;
+    const installed = cert.installed;
+    const installing = s.busy && s.phase === 'installing';
+    return `<div class="stage-grid">
+      <section class="surface primary-pane">
+        ${heading('shield', '信任本工具的根证书', '程序需要这张证书才能读取小程序登录态。安装时请核对系统提示中的证书名称，再决定是否授权。')}
+        ${notice(installing ? esc(s.substage || '正在处理根证书') : installed ? '系统已信任此证书，可继续。' : '<strong>证书名称</strong> <code>YYJ Extractor Root CA</code>')}
+        <div class="actions">
+          ${installed && !installing
+            ? button('wechat-ready', '继续并开始抓取', 'primary', { symbol: 'arrow', disabled: s.busy })
+            : button('install-cert', installing ? '正在处理证书' : '安装根证书', 'primary', { symbol: installing ? 'spinner' : 'arrow', disabled: s.busy })}
+          ${s.busy && installing ? button('cancel', '取消') : button('check', '重新检查', '', { disabled: s.busy })}
+        </div>
+        ${fold('certificate-help', '证书说明与手动安装', `完成后可从「报告归档」撤销根证书信任。
+          ${cert.manual ? `<div class="copy-box"><code>${esc(cert.manual)}</code><button class="button compact" type="button" data-copy="${esc(cert.manual)}">复制命令</button></div>` : '<p>当前没有可用的手动安装命令。</p>'}`)}
+      </section>
+      <aside class="context-pane" aria-labelledby="cert-status-title">
+        <h2 id="cert-status-title">证书状态</h2>
+        <dl class="context-list">
+          <div><dt>证书文件</dt><dd>${cert.present ? '已生成' : '尚未生成'}</dd></div>
+          <div><dt>系统信任</dt><dd class="${installed ? 'positive' : 'attention'}">${installed ? '已信任' : '未信任'}</dd></div>
+        </dl>
+        ${cert.desc ? `<p class="context-note">${esc(cert.desc)}</p>` : ''}
+        ${cert.error ? `<p class="context-note attention">${esc(cert.error)}</p>` : ''}
+      </aside>
+    </div>`;
+  }
+
+  function wechatView(s) {
+    const proxy = s.env.proxy;
+    return `<div class="stage-grid">
+      <section class="surface primary-pane">
+        ${heading('chat', '打开音游街小程序', '如果已经打开请关闭后再打开')}
+        <p class="guide">先在这台电脑上登录微信，点击「开始抓取」，等待界面提示打开小程序。</p>
+        ${proxy.foreign ? notice(`检测到其他代理正在运行${proxy.foreignText ? '（' + esc(proxy.foreignText) + '）' : ''}。请暂停后重新检查。`, 'warning') : ''}
+        <div class="actions">
+          ${button('start', '开始抓取', 'primary', { symbol: 'arrow', disabled: s.busy })}
+          ${button('check', '重新检查', '', { disabled: s.busy })}
+        </div>
+      </section>
+      <aside class="context-pane" aria-labelledby="login-title">
+        <h2 id="login-title">微信登录准备</h2>
+        <div class="context-status ${s.env.wechat ? 'positive' : 'attention'}"><span></span>${s.env.wechat ? '已检测到微信运行' : '未检测到微信运行'}</div>
+        ${meterArt()}
+        <div class="context-note">
+          <strong>近期登录可复用</strong>
+          <p>如果刚抓取过，程序会先尝试复用有效登录态，成功后会直接读取记录。</p>
+        </div>
+      </aside>
+    </div>`;
+  }
+
+  function captureView(s) {
+    return `<div class="stage-grid">
+      <section class="surface primary-pane capture-pane">
+        ${heading('pulse', '<span data-live="title"></span>', '<span data-live="substage"></span>')}
+        <div class="progress">
+          <div class="progress-heading"><span id="progress-label">整体进度</span><strong data-live="percent"></strong></div>
+          <div class="progress-track" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span data-live="bar"></span>
+          </div>
+          <ol class="pipeline">${PIPELINE.map((label) => `<li><span class="pipe-marker" aria-hidden="true"></span>${label}</li>`).join('')}</ol>
+        </div>
+        ${s.env.proxy.foreign ? notice(`检测到其他代理正在运行${s.env.proxy.foreignText ? '（' + esc(s.env.proxy.foreignText) + '）' : ''}，可能影响记录读取。`, 'warning') : ''}
+        <div class="actions">
+          <button class="button danger" type="button" data-action="cancel" hidden>取消本次操作</button>
+        </div>
+      </section>
+      <aside class="context-pane" aria-labelledby="session-title">
+        <h2 id="session-title">本次运行</h2>
+        <div class="context-status" data-live="playerWrap" hidden><span></span><b data-live="player"></b></div>
+        <dl class="capture-stats">
+          <div><dt data-live="metricLabel">已读取记录</dt><dd data-live="metric"></dd></div>
+          <div><dt>运行用时</dt><dd data-live="elapsed"></dd></div>
+        </dl>
+        <dl class="context-list">
+          <div data-live="detailsWrap" hidden><dt>详情进度</dt><dd data-live="details"></dd></div>
+          <div data-live="etaWrap" hidden><dt>预计剩余</dt><dd data-live="eta"></dd></div>
+          <div data-live="roundWrap" hidden><dt>等待轮次</dt><dd data-live="round"></dd></div>
+        </dl>
+        <div class="context-note latest" data-live="activityWrap" hidden>
+          <strong>最新日志</strong>
+          <p data-live="activity"></p>
+          <button class="inline-button" type="button" data-open-logs>查看全部日志 ${icon('arrow')}</button>
+        </div>
+      </aside>
+    </div>`;
+  }
+
+  function updateCapture(s) {
+    const { run } = s;
+    const progress = Math.max(0, Math.min(100, s.progress || 0));
+    const rendering = s.phase === 'rendering' || progress >= 66;
+    const waiting = Boolean(run.deadline) || (!run.tokenCaptured && progress < 8 && !rendering);
+    const title = rendering ? (progress >= 92 ? '正在归档报告' : '正在生成报告')
+      : waiting ? (run.deadline ? '在微信里重开小程序' : '正在准备抓取')
+      : '正在读取游玩记录';
+    const substage = waiting ? (run.deadline ? '完全关闭「音游街」后重新进入首页，程序会自动继续。' : '请等待界面提示。')
+      : s.substage === '已截到登录态，微信可以退出了' ? '已获取登录态，正在准备读取记录。'
+      : s.substage || '正在处理本次请求。';
+    const live = (key) => $(`[data-live="${key}"]`, view);
+    const write = (key, value) => {
+      const element = live(key);
+      if (element.textContent !== value) element.textContent = value;
+    };
+
+    write('title', title);
+    write('substage', substage);
+    write('percent', `${progress}%`);
+    $('.progress-track', view).setAttribute('aria-valuenow', progress);
+    live('bar').style.width = `${progress}%`;
+    const current = waiting ? 0 : rendering ? 3 : progress >= 32 ? 2 : 1;
+    view.querySelectorAll('.pipeline li').forEach((step, index) => {
+      step.classList.toggle('current', index === current);
+      step.classList.toggle('complete', index < current);
+      if (index === current) step.setAttribute('aria-current', 'step');
+      else step.removeAttribute('aria-current');
     });
-    $$('[data-live="elapsed"]').forEach((el) => {
-      if (state.run.startedAt) {
-        el.textContent = duration(Math.max(0, Math.round((Date.now() - state.run.startedAt) / 1000)));
-      }
-    });
+    $('[data-action="cancel"]', view).hidden = !s.busy;
+    live('playerWrap').hidden = !run.playerName;
+    write('player', run.playerName || '');
+    write('metricLabel', run.deadline ? '登录等待倒计时' : '已读取记录');
+    updateCountdown();
+    write('elapsed', duration(run.elapsed || 0));
+    live('detailsWrap').hidden = !(run.detailTotal > 0) || waiting;
+    write('details', `${num(run.details)} / ${num(run.detailTotal)}`);
+    live('etaWrap').hidden = !(run.eta > 0) || waiting || rendering;
+    write('eta', duration(run.eta));
+    live('roundWrap').hidden = !(run.attempts > 1) || !waiting;
+    write('round', num(run.attempts));
+    const latest = s.logs?.at(-1);
+    live('activityWrap').hidden = !latest;
+    write('activity', latest ? `${latest.at}  ${latest.text}` : '');
   }
 
-  // ---------- 日志 ----------
+  function updateCountdown() {
+    if (state?.stage !== 'capture') return;
+    const run = state.run;
+    const seconds = Math.ceil((run.deadline - Date.now()) / 1000);
+    const text = run.deadline ? (seconds > 0 ? duration(seconds) : '超时') : num(run.records);
+    const metric = $('[data-live="metric"]', view);
+    if (metric && metric.textContent !== text) metric.textContent = text;
+  }
+
+  function doneView(s) {
+    const out = s.output;
+    const stats = out?.stats || s.env.data || {};
+    const files = out?.files || [];
+    return `<div class="stage-grid">
+      <section class="surface primary-pane">
+        ${heading('check', '报告已生成', '透视报告和游玩数据已保存在本机。')}
+        ${out?.dir ? `<div class="archive-path">
+          ${icon('folder')}<div><span>归档位置</span><code title="${esc(out.dir)}">${esc(out.dir)}</code></div>
+          <button class="button compact" type="button" data-copy="${esc(out.dir)}">复制路径</button>
+        </div>` : ''}
+        ${files.length ? `<ul class="archive-files" aria-label="归档文件">${files.map(fileRow).join('')}</ul>` : ''}
+        <div class="actions">
+          ${button('open-report', '打开透视报告', 'primary', { symbol: 'arrow' })}
+          ${button('open-folder', '打开归档文件夹')}
+        </div>
+        ${fold('certificate-remove', '撤销根证书信任', `撤销后，已有记录和报告仍会保存在本机。
+          <div class="disclosure-actions">${button('uninstall-cert', '撤销根证书信任', 'danger compact', { disabled: s.busy })}</div>`)}
+      </section>
+      <aside class="context-pane" aria-labelledby="summary-title">
+        <h2 id="summary-title">归档摘要</h2>
+        ${stats.playerName ? `<p class="summary-player">${esc(stats.playerName)}</p>` : ''}
+        <dl class="summary-stats">
+          ${[['游玩记录', stats.records], ['谱面数', stats.charts], ['游玩天数', stats.days]]
+            .map(([label, value]) => `<div><dt>${label}</dt><dd>${value == null ? '—' : num(value)}</dd></div>`).join('')}
+        </dl>
+        ${stats.ePlays ? `<p class="summary-note">E 判定 ${num(stats.ePlays)} 局另计</p>` : ''}
+        ${stats.first && stats.last ? `<p class="summary-note">${esc(stats.first)} 至 ${esc(stats.last)}</p>` : ''}
+        <div class="context-actions">${button('again', '再次获取', 'on-dark', { symbol: 'arrow', disabled: s.busy })}</div>
+      </aside>
+    </div>`;
+  }
+
+  function fileRow(file) {
+    const type = { html: 'HTML', csv: 'CSV', json: 'JSON' }[file.kind] || file.name.split('.').at(-1).toUpperCase();
+    const meta = file.count ? `${file.count} 个文件` : fmtSize(file.size);
+    const attrs = file.kind === 'html' ? 'href="/asset/report.html" target="_blank" rel="noreferrer"' : 'href="#" data-action="open-folder"';
+    return `<li><a class="archive-file" ${attrs}>
+      <span class="file-type">${esc(type)}</span><strong>${esc(file.label || file.name)}</strong>
+      <span class="file-meta">${meta}</span>${icon('arrow')}
+    </a></li>`;
+  }
+
+  function errorView(s) {
+    const error = s.error || {};
+    const retry = RETRY[error.retry] || RETRY.check;
+    const restoring = s.busy && s.phase === 'restoring';
+    return `<div class="stage-grid">
+      <section class="surface primary-pane">
+        ${heading('alert', '当前步骤中断', '', 'section-icon-error')}
+        <div class="error-message"><strong>${esc(error.message || '操作未完成')}</strong>
+          ${error.hint ? `<p>${esc(error.hint)}</p>` : ''}
+        </div>
+        <div class="actions">
+          ${button('retry', retry[1], 'primary', { symbol: 'arrow', disabled: s.busy })}
+          ${button('restore', restoring ? '正在还原代理' : '还原系统代理', '', { symbol: restoring ? 'spinner' : undefined, disabled: s.busy })}
+        </div>
+      </section>
+      <aside class="context-pane" aria-labelledby="recovery-title">
+        <h2 id="recovery-title">排查与恢复</h2>
+        <p class="context-note">${error.retry === 'render'
+          ? '可用本机的记录快照重试生成报告。若归档失败，请查看日志并确认输出目录可写。'
+          : '检查微信登录、证书信任和代理状态。若等待超时，请完全关闭小程序后重开。'}</p>
+        <p class="context-note">还原系统代理会尝试恢复运行前的代理设置。证书信任需要单独撤销。</p>
+        <div class="context-actions">
+          <button class="button on-dark" type="button" data-open-logs>查看运行日志 ${icon('arrow')}</button>
+          ${error.retry !== 'check' ? button('check', '重新检查环境', 'on-dark', { disabled: s.busy }) : ''}
+        </div>
+      </aside>
+    </div>`;
+  }
 
   function renderLogs() {
-    if (!state) return;
-    const logs = state.logs || [];
-    const atBottom = logBody.scrollTop + logBody.clientHeight >= logBody.scrollHeight - 24;
-    if (!logPanel.hidden) {
-      logBody.innerHTML = logs.map((l) => `<div class="log-line ${esc(l.level)}"><span class="lt">${esc(l.at)}</span><span class="lx">${esc(l.text)}</span></div>`).join('');
-    }
-    logPanel.classList.toggle('empty', logs.length === 0);
-    if (atBottom) logBody.scrollTop = logBody.scrollHeight;
+    const logs = state?.logs || [];
+    setOptionalText('logCount', logs.length ? num(logs.length) : '');
+    $('#copyLogs').disabled = !logs.length;
+    if (logPanel.hidden) return;
+    const newest = logs.at(-1);
+    const key = JSON.stringify([logs.length, newest, logs[0]]);
+    if (key === lastLog) return;
+    const follow = logBody.scrollHeight - logBody.scrollTop - logBody.clientHeight < 32;
+    lastLog = key;
+    logBody.innerHTML = logs.length
+      ? logs.map((line) => `<div class="log-line ${line.level === 'err' ? 'log-error' : line.level === 'warn' ? 'log-warning' : ''}"><time>${esc(line.at)}</time><span>${esc(line.text)}</span></div>`).join('')
+      : '<p class="log-empty">还没有运行日志。</p>';
+    if (follow) logBody.scrollTop = logBody.scrollHeight;
   }
 
-  function toggleLogs(force) {
-    const show = typeof force === 'boolean' ? force : logPanel.hidden;
-    logPanel.hidden = !show;
-    $('#logToggle').setAttribute('aria-expanded', String(show));
-    if (show) {
+  function toggleLogs(open, opener) {
+    if (open === !logPanel.hidden) return;
+    logPanel.hidden = !open;
+    logToggle.setAttribute('aria-expanded', String(open));
+    if (open) {
+      logOpener = opener;
       renderLogs();
       logBody.scrollTop = logBody.scrollHeight;
+      $('#logTitle').focus();
+    } else {
+      (logOpener?.isConnected ? logOpener : logToggle).focus();
     }
-  }
-
-  function copyLogs() {
-    const text = (state && state.logs || []).map((l) => `${l.at} [${l.level}] ${l.text}`).join('\n');
-    copyText(text);
   }
 
   async function copyText(text) {
@@ -672,59 +526,48 @@
       await navigator.clipboard.writeText(text);
       toast('已复制');
     } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); toast('已复制'); } catch { toast('复制失败', true); }
-      ta.remove();
+      const active = document.activeElement;
+      const field = document.createElement('textarea');
+      field.className = 'sr-only';
+      field.value = text;
+      document.body.appendChild(field);
+      field.select();
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch {}
+      field.remove();
+      active?.focus();
+      toast(copied ? '已复制' : '复制失败', !copied);
     }
   }
 
-  function toast(message, isError) {
+  function toast(message, isError = false) {
     toastEl.textContent = message;
-    toastEl.classList.toggle('err', !!isError);
+    toastEl.classList.toggle('toast-error', isError);
     toastEl.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3600);
   }
 
-  // ---------- 格式化 ----------
-
   function esc(value) {
-    return String(value == null ? '' : value)
+    return String(value ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function num(n) {
-    return Number(n || 0).toLocaleString('zh-CN');
+  function num(value) {
+    return Number(value || 0).toLocaleString('zh-CN');
   }
 
-  function duration(sec) {
-    sec = Math.max(0, Math.round(sec || 0));
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return m + ':' + String(s).padStart(2, '0');
-  }
-
-  function clock(sec) {
-    sec = Math.max(0, Math.round(sec));
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  function duration(seconds) {
+    const sec = Math.max(0, Math.round(seconds || 0));
+    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
   }
 
   function fmtSize(bytes) {
-    const n = Number(bytes || 0);
-    if (!n) return '—';
-    if (n < 1024) return n + ' B';
-    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
-    return (n / 1024 / 1024).toFixed(1) + ' MB';
+    const size = Number(bytes || 0);
+    if (!size) return '—';
+    if (size < 1024) return `${size} B`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / 1024 / 1024).toFixed(1)} MB`;
   }
-
-  // 给后端一个“界面已打开”的信号，同时保持和状态轮询一致。
-  window.addEventListener('beforeunload', () => {
-    try { navigator.sendBeacon('/api/action', new Blob([JSON.stringify({ action: 'refresh' })], { type: 'application/json' })); } catch {}
-  });
 })();
