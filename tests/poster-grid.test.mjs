@@ -17,6 +17,9 @@ import {
 } from '../lib/level-grid.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const catalogFile = path.join(ROOT, 'assets', 'level-10', 'catalog.json');
+const bundled = JSON.parse(fs.readFileSync(catalogFile, 'utf8')).items;
+const bundledCharts = Object.values(bundled).reduce((total, song) => total + Object.keys(song.lv).length, 0);
 
 // 报告 payload 的短字段名；poster 的 chartTable 用长字段名，两种都得认
 function chart(over) {
@@ -268,9 +271,9 @@ test('poster.mjs 烟测：长图里有「定数一览」，未游玩的 10 级�
 
   const cells = readCells(svg);
   // 打过的 3 张 10 级 + 曲库补的 1 张 = 4 格（9.8 那张不算）
-  assert.equal(cells.length, 4, '应该是 3 张打过的 + 1 张没打过的');
+  assert.equal(cells.length, bundledCharts + 4, '内置谱面 + 3 张打过的 + 1 张本地曲库谱面');
   const unplayed = cells.filter((c) => !c.scored);
-  assert.equal(unplayed.length, 1, '没玩过的那张画成虚线格');
+  assert.equal(unplayed.length, bundledCharts + 1, '无成绩的谱面画成虚线格');
   assert.ok(svg.includes('>—<'), '无成绩的格子写「—」');
 
   // 版式：不越过 1080 - PAD(64)，同排不超过 8 格，且整块都在画布里
@@ -292,13 +295,13 @@ test('poster.mjs 烟测：jubeat 深色主题下网格照样出，颜色跟着�
   assert.equal(r.status, 0, r.stderr);
   const svg = fs.readFileSync(path.join(out, 'mobile-poster-jubeat.svg'), 'utf8');
   assert.ok(svg.includes('定数一览'));
-  assert.equal(readCells(svg).length, 4);
+  assert.equal(readCells(svg).length, bundledCharts + 4);
   // 深色主题：格子底条用英雄区深色，不该混进默认浅色的墨色
   assert.ok(svg.includes('#070f20'), 'jubeat 底色在');
   assert.ok(!svg.includes('#15223c'), '不该混进默认浅色的墨色 #15223c');
 });
 
-test('poster.mjs 烟测：没有曲库（songs-meta.auto.json）时只画 records 里的 10 级谱面', () => {
+test('poster.mjs 烟测：没有本地曲库时仍补齐内置 10 级谱面', () => {
   const fx = makeFixture();
   fs.rmSync(path.join(fx.state, 'songs-meta.auto.json'));
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'yyj-poster-grid-nocat-'));
@@ -306,13 +309,13 @@ test('poster.mjs 烟测：没有曲库（songs-meta.auto.json）时只画 record
   assert.equal(r.status, 0, r.stderr);
   const svg = fs.readFileSync(path.join(out, 'mobile-poster.svg'), 'utf8');
   assert.ok(svg.includes('定数一览'));
-  assert.equal(readCells(svg).length, 3, '只剩 records 里那 3 张 10 级谱面');
-  assert.ok(!svg.includes('>10.2<'), '没有曲库就没有 10.2 段');
+  assert.equal(readCells(svg).length, bundledCharts + 3);
+  assert.ok(svg.includes('>10.2<'), '内置曲库也包含 10.2 段');
 });
 
-test('poster.mjs 烟测：一张 10 级谱面都没有时，段标题留着、写一句占位，不画空格子', () => {
+test('poster.mjs 烟测：没有 10 级成绩时，内置谱面仍逐张显示曲绘', () => {
   const fx = makeFixture();
-  // 把快照里的定数全压到 9 级以下，曲库也清掉
+  // 把快照里的定数全压到 9 级以下，清掉账号的本地曲库。
   const rows = JSON.parse(fs.readFileSync(fx.file, 'utf8')).map((r) => Object.assign({}, r, { lv: 8.5 }));
   fs.writeFileSync(fx.file, JSON.stringify(rows));
   fs.rmSync(path.join(fx.state, 'songs-meta.auto.json'));
@@ -320,7 +323,8 @@ test('poster.mjs 烟测：一张 10 级谱面都没有时，段标题留着、�
   const r = runPoster(fx, ['--out', out, '--svg-only']);
   assert.equal(r.status, 0, r.stderr);
   const svg = fs.readFileSync(path.join(out, 'mobile-poster.svg'), 'utf8');
-  assert.ok(svg.includes('定数一览'), '段标题还在');
-  assert.ok(svg.includes('这份快照里没有 10 级谱面'), '有占位文案');
-  assert.equal(readCells(svg).length, 0, '一个格子都不画');
+  const cells = readCells(svg);
+  assert.equal(cells.length, bundledCharts);
+  assert.ok(cells.every((cell) => !cell.scored));
+  assert.equal([...svg.matchAll(/href="data:image\/jpeg;base64,[^"]+" filter="url\(#grid-mute\)"/g)].length, bundledCharts);
 });

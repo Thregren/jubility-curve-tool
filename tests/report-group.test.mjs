@@ -201,7 +201,7 @@ test('expand-row colspan always equals the header column count', () => {
   assert.equal((row.match(/class="diff-cell[ "]/g) || []).length, 3, '三格都要有（没打过的也占一格）');
 });
 
-test('group detail lists only the difficulties actually played, each with a drill link', () => {
+test('group detail lists played difficulties with one link to the whole song', () => {
   const api = loadClient(data);
   const groups = api.buildGroups(rows, charts);
   const one = groups.find((g) => [1, 2, 3].filter((d) => g.cells[d].n > 0).length === 1);
@@ -209,12 +209,13 @@ test('group detail lists only the difficulties actually played, each with a dril
   assert.ok(one && three);
 
   const oneHtml = api.groupDetail(one);
-  assert.equal((oneHtml.match(/data-chart="/g) || []).length, 1);
-  assert.ok(oneHtml.includes('data-chart="' + one.sid + '_' + [1, 2, 3].find((d) => one.cells[d].n) + '"'));
+  assert.equal((oneHtml.match(/class="group-diff"/g) || []).length, 1);
+  assert.ok(oneHtml.includes('data-song="' + one.sid + '"'));
 
   const threeHtml = api.groupDetail(three);
-  assert.equal((threeHtml.match(/data-chart="/g) || []).length, 3);
-  for (const d of [1, 2, 3]) assert.ok(threeHtml.includes('data-chart="' + three.sid + '_' + d + '"'));
+  assert.equal((threeHtml.match(/class="group-diff"/g) || []).length, 3);
+  assert.equal((threeHtml.match(/data-song="/g) || []).length, 1);
+  assert.ok(threeHtml.includes('data-song="' + three.sid + '"'));
   for (const label of ['定数', '最佳达成率', '最佳单曲值', '局数', '首次日', '最近日', '在 best60']) {
     assert.ok(threeHtml.includes('>' + label + '<'), label);
   }
@@ -233,5 +234,5 @@ test('group view does not need the new payload fields (old reports stay readable
   const played = [1, 2, 3].find((d) => g.cells[d].n > 0);
   assert.ok(Number.isFinite(g.cells[played].br), '没有谱面表时退回用记录自己算最佳达成率');
   assert.match(oldApi.coverHtml(g.sid), /cover-empty/);
-  assert.equal(oldApi.groupDetail(g).includes('data-chart="'), true);
+  assert.equal(oldApi.groupDetail(g).includes('data-song="' + g.sid + '"'), true);
 });

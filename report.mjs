@@ -23,6 +23,7 @@ import { radarRows, radarSvg } from './lib/radar-player.mjs';
 import { DEFAULT_THEME, THEMES, reportThemeCss } from './lib/report-themes.mjs';
 import { COVER_FILL_JS, buildPayload, coverStats, loadCovers, songCell } from './lib/report-payload.mjs';
 import { loadGridExportCovers } from './lib/covers.mjs';
+import { loadLevel10Catalog } from './lib/level-grid-catalog.mjs';
 import { buildImageExports } from './lib/report-exports.mjs';
 import { loadMapIcons, readUnlockMap, unlockCardHtml } from './lib/unlock-map.mjs';
 import { emit } from './lib/progress.mjs';
@@ -35,7 +36,6 @@ import {
 const HERE = import.meta.dirname;
 const STATE_DIR = process.env.YYJ_STATE_DIR || path.join(HERE, 'data');
 const DATA_FILE = path.join(STATE_DIR, 'records.json');
-const CATALOG_FILE = path.join(HERE, 'data', 'songs-meta.auto.json');   // fetch.mjs --library 的全曲库
 const OUT_DIR = path.join(HERE, 'out');
 const PIVOT_DIR = path.join(OUT_DIR, 'pivot');
 const OUT_HTML = path.join(OUT_DIR, 'report.html');
@@ -64,41 +64,22 @@ function parseArgs(argv) {
   return o;
 }
 
-// 全曲库（fetch.mjs --library）补入没有纳入统计的 10 级谱面。
-// 没有 auto 文件就保持旧行为，不动 payload 结构。
+// 内置曲库与本机抓到的曲库补入没有纳入统计的 10 级谱面。
 function attachCatalog(payload, thumbs) {
-  const out = { available: false, at: '', songs: 0, charts: 0 };
-  let auto;
-  try { auto = JSON.parse(fs.readFileSync(CATALOG_FILE, 'utf8')); } catch { return out; }
-  const items = auto && auto.items;
-  if (!items || typeof items !== 'object') return out;
-  out.available = true;
-  out.at = auto.at || '';
-  out.songs = Object.keys(items).length;
+  const { charts, at } = loadLevel10Catalog(STATE_DIR);
+  if (!charts.length) return;
   const known = new Set(payload.charts.map((c) => c.sid + '_' + c.d));
-  const extra = [];
-  for (const [sid, item] of Object.entries(items)) {
-    if (!item || !item.lv || typeof item.lv !== 'object') continue;
-    for (const d of [1, 2, 3]) {
-      const lv = Number(item.lv[d]);
-      if (!Number.isFinite(lv) || lv < 10) continue;      // 定数一览只关心 10 级
-      const key = sid + '_' + d;
-      if (known.has(key)) continue;
-      known.add(key);
-      extra.push({ sid, d, lv: Math.round(lv * 10) / 10 });
-      if (!payload.songs[sid]) {
-        payload.gridSongs = payload.gridSongs || {};
-        // 曲库里的曲目也带封面（covers/thumb 里已经下过；没有就不是这个键）
-        const thumb = thumbs instanceof Map ? thumbs.get(sid)
-          : (thumbs && thumbs.bySid ? thumbs.bySid.get(sid) : null);
-        payload.gridSongs[sid] = { t: item.title || sid, g: item.gen || '', ...(thumb && thumb.uri ? { c: thumb.uri } : {}) };
-      }
+  payload.catalog = [];
+  payload.gridSongs = {};
+  for (const { sid, d, lv, title, gen } of charts) {
+    if (known.has(sid + '_' + d)) continue;
+    payload.catalog.push({ sid, d, lv });
+    if (!payload.songs[sid] && !payload.gridSongs[sid]) {
+      const thumb = thumbs.get(sid);
+      payload.gridSongs[sid] = { t: title, g: gen, ...(thumb ? { c: thumb.uri } : {}) };
     }
   }
-  payload.catalog = extra;
-  payload.catalogMeta = { at: out.at, songs: out.songs };
-  out.charts = extra.length;
-  return out;
+  payload.catalogMeta = { at, songs: new Set(charts.map((c) => c.sid)).size };
 }
 
 // ---------- 极简柱状图（内联 SVG，不引图表库） ----------
@@ -172,45 +153,6 @@ function insights(m) {
   out.push(`<li>共上机 <b>${h.sessions}</b> 次，每次游玩中位数 ${f1(h.medianSessionSongs)} 局，` +
     `用时中位数 ${f1(h.medianSessionMin)} 分钟。</li>`);
   return out.join('');
-}
-
-function trendSvg(daily) {
-  const left = 70, right = 930, top = 24, bottom = 220;
-  const min = Math.min(...daily.map((d) => d.total));
-  const max = Math.max(...daily.map((d) => d.total));
-  const rawStep = Math.max(1, (max - min) / 3, max * 0.01);
-  const magnitude = 10 ** Math.floor(Math.log10(rawStep));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((m) => m >= rawStep);
-  const lo = Math.max(0, Math.floor((min - step / 2) / step) * step);
-  const hi = Math.ceil((max + step / 2) / step) * step;
-  const x = (index) => daily.length === 1 ? (left + right) / 2 : left + (index / (daily.length - 1)) * (right - left);
-  const y = (value) => bottom - ((value - lo) / (hi - lo)) * (bottom - top);
-  const points = daily.map((d, index) => `${x(index).toFixed(2)} ${y(d.total).toFixed(2)}`).join(' L');
-  const grid = [];
-  for (let tick = lo; tick <= hi; tick += step) {
-    grid.push(`<line x1="${left}" x2="${right}" y1="${y(tick)}" y2="${y(tick)}"/>`,
-      `<text x="${left - 12}" y="${y(tick) + 4}" text-anchor="end">${intc(tick)}</text>`);
-  }
-  const labels = Array.from({ length: Math.min(6, daily.length) }, (_, i) => i);
-  const dates = labels.map((i) => {
-    const index = labels.length === 1 ? 0 : Math.round(i * (daily.length - 1) / (labels.length - 1));
-    return `<text x="${x(index)}" y="249" text-anchor="middle">${daily[index].date.slice(5)}</text>`;
-  }).join('');
-  const targets = daily.map((d, index) => {
-    const center = x(index);
-    const start = index ? (x(index - 1) + center) / 2 : left - 10;
-    const end = index < daily.length - 1 ? (x(index + 1) + center) / 2 : right + 10;
-    const label = `${d.date} · best60 ${f1(d.total)} · ${d.plays} 局`;
-    return `<a href="#detail" data-day="${d.date}" aria-label="${label}">
-      <title>${label}</title><rect class="trend-hit" x="${start}" y="0" width="${end - start}" height="230"/>
-      <circle class="trend-dot${index === daily.length - 1 || daily.length <= 12 ? ' visible' : ''}" cx="${center}" cy="${y(d.total)}" r="4.5"/>
-    </a>`;
-  }).join('');
-  return `<div class="trend-scroll"><svg class="trend" viewBox="0 0 970 260" aria-label="best60 逐日趋势">
-    <defs><linearGradient id="report-trend-fill" x2="0" y2="1"><stop stop-color="var(--glow)" stop-opacity=".34"/><stop offset="1" stop-color="var(--glow)" stop-opacity=".025"/></linearGradient></defs>
-    <g class="trend-grid">${grid.join('')}${dates}</g>
-    ${daily.length > 1 ? `<path fill="url(#report-trend-fill)" d="M${points} L${right} ${bottom} H${left} Z"/>` : ''}
-    <path class="trend-line" d="M${points}"/>${targets}</svg></div>`;
 }
 
 // ---------- 组装页面 ----------
@@ -338,7 +280,6 @@ async function renderHtml(m, meta, opts) {
   // 封面：covers 由 main() 预先读好（Map<sid,{uri}>）；没有图就全是占位图。
   const covers = opts.covers instanceof Map ? opts.covers : new Map();
   const cell = (sid, titleHtml) => songCell(sid, titleHtml, { covers });
-  const weakness = m.weakness;
   const habits = m.habits;
   const replay = m.replay;
   const hours = Array.from({ length: 24 }, (_, h) => ({ k: h + '时', v: m.rows.filter((r) => r.hour === h).length }));
@@ -361,7 +302,7 @@ async function renderHtml(m, meta, opts) {
   const serverRating = Number.isFinite(profile?.rating) ? f1(profile.rating) : '';
 
   const recentRows = [...m.dayModel.best.values()].sort((a, b) => b.t - a.t).slice(0, 8).map((r) => {
-    return `<tr><td><a href="#detail" data-day="${r.date}">${r.date}</a></td><td class="name">${cell(r.sid, `<a href="#detail" data-chart="${esc(r.chart)}">${songText(r.title)}</a>`)}</td>
+    return `<tr><td><a href="#detail" data-day="${r.date}">${r.date}</a></td><td class="name">${cell(r.sid, `<a href="#detail" data-song="${esc(r.sid)}">${songText(r.title)}</a>`)}</td>
       <td><span class="diff-${DIFF_NAME[r.d]}">${DIFF_NAME[r.d]}</span></td>
       <td class="n">${r.valid ? f2(r.rate) + '%' : '—'}</td>
       <td class="n">${f1(r.rating)}</td></tr>`;
@@ -369,10 +310,13 @@ async function renderHtml(m, meta, opts) {
 
   const churnName = (name) => {
     const m = String(name || '').match(/^(.*?)\s+(BASIC|ADVANCED|EXTREME)$/);
-    return m ? `${esc(m[1])} <span class="diff-${m[2]}">${m[2]}</span>` : esc(name);
+    return m ? `${songText(m[1])} <span class="diff-${m[2]}">${m[2]}</span>` : songText(name);
   };
   const churnCell = (keys, names) => keys.length
-    ? keys.map((key, i) => `<a href="#detail" data-chart="${esc(key)}">${churnName(names[i] || key)}</a>`).join('、')
+    ? `<ul class="churn-songs">${keys.map((key, i) => {
+      const sid = key.slice(0, key.lastIndexOf('_'));
+      return `<li><a href="#detail" data-song="${esc(sid)}">${cell(sid, churnName(names[i] || key))}</a></li>`;
+    }).join('')}</ul>`
     : '<span class="muted">—</span>';
   const churnRows = m.dayModel.churn.slice(-12).reverse().map((c) => `<tr>
       <td>${c.date}</td>
@@ -380,7 +324,7 @@ async function renderHtml(m, meta, opts) {
       <td class="churn-cell">${churnCell(c.exited, c.exitedNames)}</td>
     </tr>`).join('');
 
-  // best60 逐日：只列合计发生变化的日期，直接看值，不画曲线
+  // 概览的逐日表只列合计发生变化的日期。
   const trendRows = d.filter((day) => day.delta !== 0).slice().reverse().map((day) => `<tr>
       <td><a href="#detail" data-day="${day.date}">${day.date}</a></td>
       <td class="n"><b>${f1(day.total)}</b></td>
@@ -389,12 +333,6 @@ async function renderHtml(m, meta, opts) {
       <td class="n">${f1(day.pickTotal)}</td>
       <td class="n muted">${day.plays}</td>
     </tr>`).join('');
-
-  const weakRows = weakness.map((w) => `<div class="kv">
-      <span class="lab">${esc(w.cn)}</span>
-      <span class="track"><i class="fill" style="width:${Math.min(100, (Math.abs(w.diff) / 3) * 100).toFixed(0)}%;background:${w.diff >= 0 ? 'var(--green)' : 'var(--red)'}"></i></span>
-      <span class="val" style="color:${w.diff >= 0 ? 'var(--green)' : 'var(--red)'}">${w.diff >= 0 ? '+' : ''}${f2(w.diff)}</span>
-    </div>`).join('');
 
   const candRows = cand.map((c) => `<tr>
       <td class="name">${cell(c.sid, `<a href="#detail" data-song="${esc(c.sid)}">${songText(c.title)}</a>`)}</td>
@@ -420,7 +358,8 @@ async function renderHtml(m, meta, opts) {
   const client = fs.readFileSync(path.join(HERE, 'lib', 'report-client.js'), 'utf8');
   const compare = fs.readFileSync(path.join(HERE, 'lib', 'report-compare.js'), 'utf8');
   const payload = buildPayload(m, m.rows, meta, { covers });
-  const catalog = attachCatalog(payload, covers);
+  payload.csvDownloads = opts.csvDownloads;
+  attachCatalog(payload, covers);
   payload.imageExports = buildImageExports(m, { profile, unlockMap: opts.unlockMap, mapIcons: opts.mapIcons });
   const gridCharts = payload.charts.filter((c) => c.lv >= 10).concat(payload.catalog || []);
   const gridExportReady = gridCharts.length > 0;
@@ -428,6 +367,7 @@ async function renderHtml(m, meta, opts) {
   payload.gridPlayer = {
     name: player.name, avatar: player.avatar, initials: player.initials,
     period: playPeriod, summary: playSummary, stats: tiles, radar: playerRadar,
+    radarHasAverage: Object.keys(profile?.radar?.avg || {}).length > 0,
     total: f1(last.total), serverRating, pools,
   };
   // 定数一览每格前面的评级图标：复用玩家概览那 9 张（base64，几十 KB，只存一份）
@@ -437,9 +377,9 @@ async function renderHtml(m, meta, opts) {
       if (GRADE_NAME[lv] && hit && hit.uri) payload.gradeIcons[GRADE_NAME[lv]] = hit.uri;
     });
   }
-  console.log(catalog.available
-    ? '全曲库：' + catalog.songs + ' 首 · 补入无统计成绩的 10 级谱面 ' + catalog.charts + ' 张'
-    : '全曲库：未抓取（跑 fetch.mjs --library 可补齐 10 级谱面）');
+  console.log(payload.catalogMeta
+    ? '10 级曲库：' + payload.catalogMeta.songs + ' 首 · 补入无统计成绩的谱面 ' + payload.catalog.length + ' 张'
+    : '10 级曲库：没有可用清单');
   const coverStat = coverStats(payload);
   const data = JSON.stringify(payload).replace(/</g, '\\u003c');
   // 分类来源（需求 1 的可视化）：tag=小程序抓包写入，guess/default=本地推断
@@ -476,14 +416,14 @@ async function renderHtml(m, meta, opts) {
         <summary class="btn">导出</summary>
         <div class="download-list">
           <div class="download-heading">图片</div>
-          <button type="button" data-export="chart">横版看板 JPG</button>
-          <button type="button" data-export="poster">手机长图 JPG</button>
-          ${gridExportReady ? '<button type="button" data-export="grid">10 级定数总表 JPG</button>' : ''}
+          <button type="button" data-export="chart" data-material="横版看板">横版看板 JPG</button>
+          <button type="button" data-export="poster" data-material="手机长图">手机长图 JPG</button>
+          ${gridExportReady ? '<button type="button" data-export="grid" data-material="10级定数总表">10 级定数总表 JPG</button>' : ''}
           <p class="download-heading" id="image-export-note" role="status"></p>
           <div class="download-heading">数据文件</div>
-          <a href="pivot/plays.csv" download>游玩明细 CSV</a>
-          <a href="pivot/charts.csv" download>谱面库 CSV</a>
-          <a href="pivot/best60.csv" download>best60 CSV</a>
+          <button type="button" data-export-csv="plays" data-material="游玩明细">游玩明细 CSV</button>
+          <button type="button" data-export-csv="charts" data-material="谱面库">谱面库 CSV</button>
+          <button type="button" data-export-csv="best60" data-material="best60榜单">best60 CSV</button>
         </div>
       </details>
       <button type="button" class="btn theme-trigger" id="theme-open" aria-haspopup="dialog" aria-controls="theme-picker">
@@ -568,41 +508,63 @@ async function renderHtml(m, meta, opts) {
       <h2 id="heading-play">游玩统计</h2>
       <p class="hint">按日期、难度等维度汇总游玩记录，下方另有全快照的逐日、习惯和判定统计。</p>
     </header>
-    <div class="card">
+    <div class="card pivot-card">
       <h3 class="card-title">交叉统计（透视表）</h3>
-      <p class="hint">点击表格里的数值或合计可查看对应记录。筛选与「游玩明细」共用，不影响本页其他统计。</p>
-      <div class="controls" role="group" aria-labelledby="pv-layout-label">
-        <strong class="control-label" id="pv-layout-label">统计口径</strong>
-        <label class="f">行维度 <select id="pv-row"></select></label>
-        <label class="f">列维度 <select id="pv-col"></select></label>
-        <label class="f">指标 <select id="pv-meas"></select></label>
+      <div class="pivot-presets" role="group" aria-label="常用视图">
+        <button type="button" class="chip" data-preset="month,diff,plays" aria-pressed="true">每月游玩</button>
+        <button type="button" class="chip" data-preset="hour,dow,plays" aria-pressed="false">游玩时段</button>
+        <button type="button" class="chip" data-preset="lvBand,grade,plays" aria-pressed="false">定数与成绩</button>
+        <button type="button" class="chip" data-preset="gen,diff,avgRate" aria-pressed="false">各世代达成率</button>
+        <button type="button" class="chip" data-preset="diff,grade,maxRating" aria-pressed="false">最佳单曲值</button>
       </div>
-      <div class="controls" role="group" aria-labelledby="pv-filter-label">
-        <strong class="control-label" id="pv-filter-label">筛选范围</strong>
-        <label class="f">起始日期 <input type="date" id="f-from"></label>
-        <label class="f">结束日期 <input type="date" id="f-to"></label>
-        <label class="f">世代 <select id="f-gen"></select></label>
-        <label class="f">关键词 <input type="search" id="f-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
+      <details class="pivot-settings">
+        <summary>自定义与筛选 <span id="pv-filter-count" class="pivot-filter-count" hidden></span></summary>
+        <div class="pivot-settings-body">
+          <div class="controls" role="group" aria-labelledby="pv-layout-label">
+            <strong class="control-label" id="pv-layout-label">统计口径</strong>
+            <label class="f">行 <select id="pv-row"></select></label>
+            <label class="f">列 <select id="pv-col"></select></label>
+            <button type="button" id="pv-swap" class="btn">交换行列</button>
+            <label class="f">指标 <select id="pv-meas"></select></label>
+          </div>
+          <div class="controls" role="group" aria-labelledby="pv-filter-label">
+            <strong class="control-label" id="pv-filter-label">筛选范围</strong>
+            <label class="f">起始日期 <input type="date" id="f-from"></label>
+            <label class="f">结束日期 <input type="date" id="f-to"></label>
+            <label class="f">世代 <select id="f-gen"></select></label>
+            <label class="f">关键词 <input type="search" id="f-q" placeholder="曲名 / 难度 / 世代" size="22"></label>
+          </div>
+          <div class="controls" role="group" aria-labelledby="pv-chips-label">
+            <strong class="control-label" id="pv-chips-label">难度与榜池</strong>
+            <button type="button" class="chip" data-diff="1" aria-pressed="false"><span class="diff-BASIC">BASIC</span></button>
+            <button type="button" class="chip" data-diff="2" aria-pressed="false"><span class="diff-ADVANCED">ADVANCED</span></button>
+            <button type="button" class="chip" data-diff="3" aria-pressed="false"><span class="diff-EXTREME">EXTREME</span></button>
+            <button type="button" class="chip" data-scope="0" aria-pressed="false">COMMON</button>
+            <button type="button" class="chip" data-scope="1" aria-pressed="false">PICK UP</button>
+          </div>
+          <div class="pivot-settings-footer">
+            <p class="note">筛选与游玩明细的普通列表共用。</p>
+            <button type="button" class="btn" id="pv-clear" disabled>清除筛选</button>
+          </div>
+        </div>
+      </details>
+      <div class="pivot-result">
+        <div>
+          <h4 id="pv-view" class="card-subtitle"></h4>
+          <p id="pv-summary" class="note" role="status"></p>
+        </div>
+        <div class="pivot-readout">
+          <span id="pv-metric"></span>
+          <strong id="pv-metric-value"></strong>
+        </div>
       </div>
-      <div class="controls" role="group" aria-labelledby="pv-chips-label">
-        <strong class="control-label" id="pv-chips-label">难度与榜池</strong>
-        <button type="button" class="chip" data-diff="1" aria-pressed="false"><span class="diff-BASIC">BASIC</span></button>
-        <button type="button" class="chip" data-diff="2" aria-pressed="false"><span class="diff-ADVANCED">ADVANCED</span></button>
-        <button type="button" class="chip" data-diff="3" aria-pressed="false"><span class="diff-EXTREME">EXTREME</span></button>
-        <span class="sep" aria-hidden="true"></span>
-        <button type="button" class="chip" data-scope="0" aria-pressed="false">COMMON</button>
-        <button type="button" class="chip" data-scope="1" aria-pressed="false">PICK UP</button>
+      <div class="pivot-guide" id="pv-guide">
+        <span>点击数值查看对应记录</span>
+        <span id="pv-scale" class="pivot-scale" hidden>
+          <span id="pv-low"></span><i aria-hidden="true"></i><span id="pv-high"></span>
+        </span>
       </div>
-      <div class="controls" role="group" aria-labelledby="pv-presets-label">
-        <strong class="control-label" id="pv-presets-label">常用组合</strong>
-        <button type="button" class="chip" data-preset="month,diff,plays">月份 × 难度</button>
-        <button type="button" class="chip" data-preset="lvBand,grade,plays">定数段 × 成绩段</button>
-        <button type="button" class="chip" data-preset="gen,diff,avgRate">世代 × 难度（平均达成率）</button>
-        <button type="button" class="chip" data-preset="hour,dow,plays">时段 × 星期</button>
-        <button type="button" class="chip" data-preset="diff,grade,maxRating">难度 × 成绩段（最佳单曲值）</button>
-      </div>
-      <div id="pv-summary" class="note"></div>
-      <div class="scroll" id="pv-out"></div>
+      <div class="scroll" id="pv-out" role="region" aria-labelledby="pv-view" tabindex="0"></div>
     </div>
 
     <div class="card">
@@ -641,7 +603,7 @@ async function renderHtml(m, meta, opts) {
       <h4 class="card-subtitle">游玩最多的谱面</h4>
       <div class="scroll" style="max-height:240px;display:inline-block;max-width:100%"><table class="compact">
         <thead><tr><th scope="col">谱面</th><th scope="col" class="n">局数</th></tr></thead>
-        <tbody>${replay.top.map((x) => `<tr><td class="name">${esc(x.name)}</td><td class="n">${x.times}</td></tr>`).join('')}</tbody>
+        <tbody>${replay.top.map((x) => `<tr><td class="name">${cell(x.sid, songText(x.name))}</td><td class="n">${x.times}</td></tr>`).join('')}</tbody>
       </table></div>
     </div>` : ''}
 
@@ -719,6 +681,29 @@ async function renderHtml(m, meta, opts) {
       <p class="hint">COMMON 和 PICK UP 各取单曲值最高的 ${TOP_N} 张谱面。查看当前构成、入榜差距和提分估算。</p>
     </header>
 
+    <div class="card">
+      <div class="trend-header">
+        <h3 class="card-title">历史曲线</h3>
+        <div class="controls">
+          <label class="f">时段 <select id="trend-range">
+            <option value="0">生涯</option>
+            <option value="30">近 30 天</option>
+            <option value="7">近 7 天</option>
+          </select></label>
+          <label class="f">指标 <select id="trend-metric">
+            <option value="total">总量</option>
+            <option value="delta">增量</option>
+          </select></label>
+        </div>
+      </div>
+      <p class="hint">最近时段截至快照内最后一个游玩日。悬停看数值，点击查看当日记录。</p>
+      <div id="trend-chart">
+        <div class="trend-drawing"></div>
+        <div class="trend-tooltip" hidden aria-hidden="true"><time></time><strong></strong></div>
+      </div>
+      <p class="note" id="trend-caption" role="status"></p>
+    </div>
+
     <div class="card" id="best60-breakdown">
       <div class="breakdown-heading">
         <h3 class="card-title">榜单构成</h3>
@@ -761,13 +746,6 @@ async function renderHtml(m, meta, opts) {
         <label class="f">每张谱面提高 <input type="number" id="plan-step" value="3" step="0.5" min="0.5" max="10"> 个百分点</label>
       </div>
       <div id="plan-out"></div>
-    </div>
-
-    <div class="card">
-      <h3 class="card-title">六维谱面表现</h3>
-      <p class="hint">先扣除同定数、同难度基准，再比较各特征高组与低组的平均表现（高组减低组，单位：百分点）。长押、出张若多数为零，仅供参考。</p>
-      ${weakRows}
-      <p class="note">负值表示该特征较强的谱面相对表现较弱；接近 0 表示两组差异不明显。</p>
     </div>
 
     <div class="card">
@@ -835,7 +813,7 @@ async function renderHtml(m, meta, opts) {
     </header>
     <div class="card">
       <h3 class="card-title">已游玩谱面</h3>
-      <p class="hint">点击表头排序，点击曲名查看该难度的游玩记录。潜力是达到同定数、同难度基准时预计增加的单曲值。</p>
+      <p class="hint">点击表头排序，点击曲名查看整首歌的游玩记录。潜力是达到同定数、同难度基准时预计增加的单曲值。</p>
       <div class="controls">
         <label class="f">筛选 <select id="lib-filter">
           <option value="all">全部谱面</option>
@@ -855,7 +833,7 @@ async function renderHtml(m, meta, opts) {
   <section class="panel" id="tab-detail" aria-labelledby="heading-detail">
     <header class="panel-heading">
       <h2 id="heading-detail">游玩明细</h2>
-      <p class="hint">点曲名查看整首歌的单局记录。单局列表中，点 ▸ 展开该局的判定与连击。</p>
+      <p class="hint">点曲名查看整首歌的全难度记录，可用难度按钮筛选。点 ▸ 展开该局的判定与连击。</p>
     </header>
     <div class="card">
       <h3 class="card-title">单局记录</h3>
@@ -892,7 +870,7 @@ async function renderHtml(m, meta, opts) {
   <section class="panel" id="tab-grid" aria-labelledby="heading-grid">
     <header class="panel-heading">
       <h2 id="heading-grid">定数一览</h2>
-      <p class="hint">按定数分组，一格一张谱面。普通成绩在上方，有 Hard 成绩时显示在带 HD 标记的下方。可切换分数和达成率，点格子查看谱面历史。</p>
+      <p class="hint">10 级按定数分组，10 级以下按等级分组。普通成绩在上方，有 Hard 成绩时显示在带 HD 标记的下方。点格子查看整首歌的游玩记录。</p>
     </header>
     <div class="card">
       <p class="note grid-source" id="grid-source"></p>
@@ -900,6 +878,9 @@ async function renderHtml(m, meta, opts) {
       <div class="controls">
         <span class="control-label">定数</span>
         <div class="chip-row" id="grid-bands" role="group" aria-label="定数筛选（可多选）">
+          <button type="button" class="chip" data-band="all" aria-pressed="true">全部</button>
+          <button type="button" class="chip" data-band="le99" aria-pressed="false">10 级以下</button>
+          <button type="button" class="chip" data-band="ten" aria-pressed="false">10 级全部</button>
           <button type="button" class="chip" data-band="10.9" aria-pressed="false">10.9</button>
           <button type="button" class="chip" data-band="10.8" aria-pressed="false">10.8</button>
           <button type="button" class="chip" data-band="10.7" aria-pressed="false">10.7</button>
@@ -910,9 +891,6 @@ async function renderHtml(m, meta, opts) {
           <button type="button" class="chip" data-band="10.2" aria-pressed="false">10.2</button>
           <button type="button" class="chip" data-band="10.1" aria-pressed="false">10.1</button>
           <button type="button" class="chip" data-band="10.0" aria-pressed="false">10.0</button>
-          <button type="button" class="chip" data-band="ten" aria-pressed="true">10 级全部</button>
-          <button type="button" class="chip" data-band="le99" aria-pressed="false">≤9.9</button>
-          <button type="button" class="chip" data-band="all" aria-pressed="false">全部</button>
         </div>
       </div>
       <div class="controls">
@@ -1016,7 +994,10 @@ function exportCsv(m) {
     fs.writeFileSync(path.join(PIVOT_DIR, file), pivotToCsv(buildPivot(m.rows, r, c, meas)));
   }
 
-  return ['plays.csv', 'charts.csv', 'best60.csv', ...pv.map(([f]) => f)];
+  return {
+    files: ['plays.csv', 'charts.csv', 'best60.csv', ...pv.map(([f]) => f)],
+    csvDownloads: { plays, charts, best60 },
+  };
 }
 
 // ---------- main ----------
@@ -1041,16 +1022,17 @@ async function main() {
     days: m.dayModel.daily.length, first: m.dayModel.dates[0] || '', last: m.dayModel.dates.at(-1) || '',
   });
 
-  const files = exportCsv(m);
+  const { files, csvDownloads } = exportCsv(m);
   console.log('CSV：' + PIVOT_DIR + '（' + files.length + ' 个）');
 
   if (opts.csvOnly) return;   // 契约 §4.1：只导 CSV 时不读缩略图
 
-  // 封面：lib/covers.mjs 的 loadThumbs()，任何失败都降级成「没有封面」，报告照出。
+  // 曲绘来自内置资源和本地缓存。
   const covers = await loadCovers({ noCovers: opts.noCovers, log: (msg) => console.log('  ' + msg) });
-  const songCount = new Set(m.rows.map((r) => r.sid)).size;
+  const playedSids = [...new Set(m.rows.map((r) => r.sid))];
+  const playedCovers = playedSids.filter((sid) => covers.has(sid)).length;
   if (opts.noCovers) console.log('封面：已跳过（--no-covers，报告里全是占位图）');
-  else if (covers.size) console.log('封面：' + covers.size + ' / ' + songCount + ' 首有缩略图（内联 base64）');
+  else if (covers.size) console.log('封面：已游玩曲目 ' + playedCovers + ' / ' + playedSids.length + ' 首有缩略图');
   else console.log('封面：没有可用缩略图，报告里全是占位图');
 
   // 玩家概览 / 综合能力图谱：player_info 落盘的 data/player.json（没有就整块不渲染）
@@ -1079,7 +1061,7 @@ async function main() {
 
   let version = '';
   try { version = fs.readFileSync(path.join(HERE, 'VERSION'), 'utf8').trim(); } catch {}
-  const html = await renderHtml(m, meta, { version, covers, profile, gradeIcons, unlockCard, unlockMap, mapIcons, noCovers: opts.noCovers });
+  const html = await renderHtml(m, meta, { version, covers, profile, gradeIcons, unlockCard, unlockMap, mapIcons, csvDownloads, noCovers: opts.noCovers });
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(OUT_HTML, html);
   const fsum = fontSummary();

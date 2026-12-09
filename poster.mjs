@@ -18,7 +18,8 @@ import { shoot } from './lib/render.mjs';
 import { FONT_STACK_ATTR, svgFontStyle, fontSummary, hasJapaneseKana } from './lib/fonts.mjs';
 import { loadPlayer } from './lib/player.mjs';
 import { themeList, themePaint } from './lib/report-themes.mjs';
-import { loadThumbs } from './lib/covers.mjs';
+import { loadReportThumbs } from './lib/covers.mjs';
+import { loadLevel10Catalog } from './lib/level-grid-catalog.mjs';
 import {
   GRID_CELL, GRID_COLS, GRID_GAP,
   bandStats, cellLayout, groupByBand, hasScore, mergeCatalog, rateText,
@@ -506,11 +507,7 @@ function loadModel(dataFile) {
   let fetchedAt = '';
   try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
   m.meta = { fetchedAt, records: m.rows.length, charts: m.chartTable.length, days: m.dayModel.daily.length };
-  let thumbs;
-  try {
-    thumbs = loadThumbs().bySid;
-  } catch { /* 没下载过曲绘：退回首字方块 */ }
-  return withPosterGrid(m, loadGridCatalog(), thumbs);
+  return withPosterGrid(m, loadLevel10Catalog(STATE_DIR).charts, loadReportThumbs());
 }
 
 export function withPosterGrid(model, catalog, thumbs = new Map()) {
@@ -520,25 +517,6 @@ export function withPosterGrid(model, catalog, thumbs = new Map()) {
     if (thumb && typeof thumb.uri === 'string' && thumb.uri) gridThumbs.set(String(sid), thumb.uri);
   }
   return { ...model, grid: groupByBand(charts), gridStats: bandStats(charts), gridThumbs };
-}
-
-// 曲库（fetch.mjs --library 的产物）里定数 >= 10 的谱面。没有这个文件就返回空数组，
-// 网格只剩 records 里打过的那些——旧快照照样能出图。
-function loadGridCatalog() {
-  const out = [];
-  let auto;
-  try { auto = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'songs-meta.auto.json'), 'utf8')); } catch { return out; }
-  const items = auto && auto.items;
-  if (!items || typeof items !== 'object') return out;
-  for (const [sid, item] of Object.entries(items)) {
-    if (!item || !item.lv || typeof item.lv !== 'object') continue;
-    for (const d of [1, 2, 3]) {
-      const lv = Number(item.lv[d]);
-      if (!Number.isFinite(lv) || lv < 10) continue;
-      out.push({ sid, d, lv, title: item.title || '' });
-    }
-  }
-  return out;
 }
 
 const THEME_IDS = themeList().map((t) => t.id);

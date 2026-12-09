@@ -270,6 +270,7 @@ td.heat { text-align: right; font-variant-numeric: tabular-nums; background: col
 .churn-table { table-layout: fixed; width: 100%; }
 .churn-table :is(th, td):first-child { width: 108px; }
 .churn-table td { white-space: normal; vertical-align: top; }
+.churn-songs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .churn-cell { line-height: 1.9; }
 .churn-cell a { display: inline-block; margin-right: 8px; }
 
@@ -418,19 +419,13 @@ img.cover:not([src]), .cover.cv-miss { border: 1px solid var(--hair); }
 .record-expand td { background: var(--tint); }
 .group-detail { display: flex; gap: 18px; flex-wrap: wrap; padding: 10px 2px; }
 .group-diff { flex: 1 1 240px; min-width: 220px; }
+.group-history { flex-basis: 100%; }
 .group-diff h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; font-size: 14px; }
 .group-diff dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 8px; font-size: 13px; }
 .group-diff dl > div { display: contents; }   /* dt/dd 直接落到 dl 的两列网格里 */
 .group-diff dt { color: var(--ink3); }
 .group-diff dd { margin: 0; }
 .group-diff .btn { display: inline-block; text-decoration: none; }
-
-/* ---------- 条形（纯 CSS） ---------- */
-.kv { display: grid; grid-template-columns: 92px minmax(60px, 1fr) minmax(140px, auto); align-items: center; gap: 12px; font-size: 12.5px; margin-bottom: 8px; }
-.kv .lab { color: var(--ink2); }
-.kv .track { height: 8px; background: var(--grid); overflow: hidden; }
-.kv .fill { height: 100%; background: var(--accent); }
-.kv .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink2); white-space: nowrap; }
 
 ul.bullets { margin: 6px 0 0; padding-left: 18px; }
 ul.bullets li { margin-bottom: 8px; color: var(--ink2); font-size: 13.5px; }
@@ -447,9 +442,11 @@ img.figure { width: 100%; height: auto; display: block; border-top: 1px solid va
 figure { margin: 0; }
 
 .trend-header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 4px 12px; }
-.trend-date { display: flex; gap: 7px; padding-bottom: 8px; flex-wrap: wrap; }
+.trend-header .controls { margin-bottom: 4px; }
+#trend-chart { position: relative; }
 .trend { display: block; width: 100%; max-height: 370px; }
 .trend-grid line { stroke: var(--grid); }
+.trend-grid .trend-zero { stroke: var(--ink3); stroke-dasharray: 3 4; }
 .trend-grid text { fill: var(--ink3); font-size: 13px; }
 .trend-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .trend-hit { fill: transparent; }
@@ -458,14 +455,61 @@ figure { margin: 0; }
 .trend a { cursor: pointer; }
 .trend a:is(:hover,:focus-visible) .trend-hit { fill: var(--tint); }
 .trend a:is(:hover,:focus-visible) .trend-dot { r: 6px; opacity: 1; }
+.trend-tooltip {
+  position: absolute; z-index: 1; pointer-events: none; width: max-content;
+  padding: 6px 10px; border: 1px solid var(--hair); border-radius: 8px;
+  background: var(--surface); box-shadow: 0 4px 12px #0003; color: var(--ink);
+  font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+.trend-tooltip time { display: block; color: var(--ink3); font-size: 11px; }
 
+.pivot-presets { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 8px; }
+.pivot-presets .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--tint); color: var(--accent); font-weight: 700; }
+.pivot-settings { margin-bottom: 15px; border: 1px solid var(--hair); border-radius: 9px; }
+.pivot-settings summary { padding: 6px 10px; cursor: pointer; color: var(--ink2); font-size: 13px; }
+.pivot-settings summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pivot-filter-count { margin-inline-start: 5px; color: var(--accent); font-size: 12px; }
+.pivot-settings-body { padding: 10px; border-top: 1px solid var(--grid); }
+.pivot-settings-body .controls { margin-bottom: 8px; }
+.pivot-settings-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.pivot-settings-footer .note { margin: 0; }
+.pivot-result { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 8px; }
+.pivot-card #pv-view { margin: 0; color: var(--ink); font-size: 16px; }
+.pivot-result .note { margin: 2px 0 0; }
+.pivot-readout { display: flex; align-items: baseline; gap: 7px; color: var(--ink3); font-size: 12px; }
+.pivot-readout strong { color: var(--accent); font-size: 22px; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pivot-guide, .pivot-scale { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; }
+.pivot-guide { justify-content: space-between; padding: 0 0 6px; color: var(--ink3); font-size: 11px; }
+.pivot-guide[hidden], .pivot-scale[hidden] { display: none; }
+.pivot-scale { font-variant-numeric: tabular-nums; }
+.pivot-scale i {
+  width: 42px; height: 8px; border: 1px solid var(--hair); border-radius: 4px;
+  background: linear-gradient(to right, color-mix(in srgb, var(--glow) 4%, var(--paper)),
+    color-mix(in srgb, var(--glow) 38%, var(--paper)));
+}
+.pivot-card .scroll { border: 1px solid var(--hair); border-radius: 8px; }
+.pivot th.pivot-key {
+  position: sticky; left: 0; white-space: nowrap; text-align: left;
+  background: var(--paper); border-right: 1px solid var(--hair); padding: 7px 10px;
+}
+.pivot thead th.pivot-key { z-index: 3; }
+.pivot tbody th.pivot-key { z-index: 1; color: var(--ink); border-bottom: 1px solid var(--grid); }
+.pivot-key-label { display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; }
+.pivot-diff-short { display: none; }
 .pivot td:has(.pivot-value) { padding: 0; }
+.pivot-empty { color: var(--ink3); }
 .pivot-value, .record-toggle {
   font: inherit; border: 0; color: inherit; background: transparent; cursor: pointer;
 }
 .pivot-value { display: block; width: 100%; padding: 8px 10px; text-align: inherit; }
 .pivot-value:is(:hover,:focus-visible) { box-shadow: inset 0 0 0 2px var(--accent); text-decoration: underline; }
 .pivot-total { background: var(--surface); font-weight: 700; }
+.pivot-total[style] .pivot-value {
+  padding-bottom: 13px;
+  background: linear-gradient(to right, var(--accent) 0 var(--pv-bar), var(--grid) var(--pv-bar) 100%)
+    center calc(100% - 5px) / calc(100% - 18px) 3px no-repeat;
+}
+.pivot tfoot .pivot-key, .pivot-grand { background: var(--tint); }
 .record-toggle { padding: 0; text-align: left; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
 .record-toggle::before { content: '▸'; display: inline-block; margin-right: 6px; }
 .record-toggle[aria-expanded="true"]::before { content: '▾'; }
@@ -628,8 +672,11 @@ figure { margin: 0; }
   :root { --cover-size: 32px; --cover-radius: 6px; }
   /* 窄屏下曲名列允许换行，明细表就不用横向滚动了（桌面端保持 nowrap） */
   td.name { white-space: normal; }
+  .pivot-key-label { max-width: 8rem; }
+  .pivot-diff-full { display: none; }
+  .pivot-diff-short { display: inline; text-decoration: none; }
+  .pivot :is(th, td.pivot-empty), .pivot th.pivot-key, .pivot-value { padding-inline: 7px; }
   .wrap { padding: 14px 12px 55px; }
-  .trend-grid text { font-size: 20px; }
   .masthead { grid-template-columns: minmax(0, 1fr); grid-template-areas: "profile" "score"; border-radius: 16px; }
   .masthead--with-radar { grid-template-areas: "profile" "radar" "score"; }
   .masthead-profile { gap: 12px; }

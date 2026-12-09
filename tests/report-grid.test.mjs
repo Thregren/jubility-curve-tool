@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
+import { radarSvg } from '../lib/radar-player.mjs';
 
 // 和 report-plan / report-group 同一招：把 IIFE 的收尾换成导出，只暴露纯函数，不跑 DOM 初始化。
 const clientPath = fileURLToPath(new URL('../lib/report-client.js', import.meta.url));
@@ -35,14 +36,16 @@ function chart(over) {
 const ids = (list) => Array.from(list, (c) => c.sid);
 const bands = (list) => Array.from(list, (g) => g.band);
 
-test('bandOf: 10.x 各成一档，10 以下统一并到 ≤9.9', () => {
+test('bandOf: 10 级按定数分档，10 级以下按整数等级分档', () => {
   const api = load();
 
   assert.equal(api.bandOf(10.4), '10.4');
-  assert.equal(api.bandOf(9.9), '≤9.9');
+  assert.equal(api.bandOf(9.9), '9');
   assert.equal(api.bandOf(10), '10.0');
   assert.equal(api.bandOf(10.9), '10.9');
-  assert.equal(api.bandOf(9.8), '≤9.9', '9.8 也属于 10 以下那一档');
+  assert.equal(api.bandOf(9.8), '9');
+  assert.equal(api.bandOf(8.7), '8');
+  assert.equal(api.bandOf(2), '2');
   assert.equal(api.bandOf('10.2'), '10.2', 'payload 里的定数偶尔是字符串');
 });
 
@@ -56,12 +59,14 @@ test('buildGridGroups: 定数按数值降序；同定数内按达成率降序', 
     chart({ sid: 'e', lv: 10.0, br: 88, bS: 880000 }),
     chart({ sid: 'f', lv: 9.9, br: 93, bS: 930000 }),
     chart({ sid: 'g', lv: 9.5, br: 85, bS: 850000 }),
+    chart({ sid: 'h', lv: 8.2, br: 97, bS: 970000 }),
   ];
 
   const groups = api.buildGridGroups(charts, 'lv');
-  assert.deepEqual(bands(groups), ['10.9', '10.4', '10.0', '≤9.9']);
+  assert.deepEqual(bands(groups), ['10.9', '10.4', '10.0', '9', '8']);
   assert.deepEqual(ids(groups[1].charts), ['b', 'c', 'a']);
-  assert.deepEqual(ids(groups[3].charts), ['f', 'g'], '≤9.9 档内部仍先按定数降序');
+  assert.deepEqual(ids(groups[3].charts), ['f', 'g'], '9 级内部仍先按定数降序');
+  assert.deepEqual(ids(groups[4].charts), ['h']);
   assert.equal(groups[1].n, 3);
   assert.ok(Math.abs(groups[1].avg - (95 + 90 + 80) / 3) < 1e-9);
   assert.equal(groups[1].max, 95);
@@ -99,7 +104,7 @@ test('gridSummary: 张数 / 有效数 / 平均 / 最高 / 最低 / EXC / 未达 
   assert.match(html, /未达 S（&lt;90%）/);
   assert.match(html, /有成绩 3 \/ 无成绩 1/);
   assert.match(html, /（仅有效）/);
-  assert.match(html, /data-chart="b_3"/, '小结里的最高分可以下钻');
+  assert.match(html, /data-song="b"/, '小结里的最高分可查看整首歌的游玩记录');
 
   // rate 有值但 rating 为 0：同样按「无成绩」处理，不进平均/最低
   const half = api.gridSummary([chart({ sid: 'e', br: 70, bR: 0, bS: 700000, gr: 'C' })]);
@@ -151,7 +156,7 @@ test('gridCellHtml: 大字 / 角标 / 成绩色 / 封面降级', () => {
 
   const rateCell = api.gridCellHtml(chart({ sid: 'a', d: 3, lv: 10.9, br: 99.58, bR: 107, bS: 996134, gr: 'SSS' }), 'rate');
   assert.match(rateCell, /class="grid-cell"/);
-  assert.match(rateCell, /data-chart="a_3"/);
+  assert.match(rateCell, /data-song="a"/);
   assert.match(rateCell, /data-grade="SSS"/);
   assert.match(rateCell, /--grade:#f7b731/);
   assert.match(rateCell, /<b>99\.58%<\/b>/);
@@ -204,7 +209,7 @@ test('定数一览独立取普通和 Hard 最佳成绩，网页与导出均按�
   const scoreHtml = api.gridCellHtml(both, 'score');
   assert.match(scoreHtml, /data:image\/jpeg;base64,THUMB/);
   assert.match(scoreHtml, /<b>940000<\/b><i[^>]*><\/i><\/span><span class="grid-score grid-score--hard"[^>]*><span class="grid-hd"[^>]*>HD<\/span><b>970000<\/b>/);
-  assert.match(scoreHtml, /data-chart="both_3"/);
+  assert.match(scoreHtml, /data-song="both"/);
   assert.match(api.gridCellHtml(both, 'rate'), /<b>92\.00%<\/b>.*>HD<\/span><b>95\.00%<\/b>/);
   const hardOnlyHtml = api.gridCellHtml(hardOnly, 'score');
   assert.match(hardOnlyHtml, /<b>—<\/b>.*>HD<\/span><b>950000<\/b>/);
@@ -245,6 +250,29 @@ test('定数总表在第一组谱面之前绘制玩家信息卡', () => {
   assert.match(svg, /<clipPath id="gc1"><rect x="18" y="470" width="196"/);
 });
 
+test('横版看板和手机长图在评级之前绘制独立雷达图', () => {
+  const player = {
+    name: 'Player', stats: [], radar: radarSvg({ mine: { acc: 92 }, avg: { acc: 83 } }, { size: 230 }),
+    radarHasAverage: true,
+    pools: [{ k: 'COMMON', v: '0.0', n: '0 / 30 张' }, { k: 'PICK UP', v: '0.0', n: '0 / 30 张' }],
+  };
+  const imageExports = { grades: [], ePlays: 0, pools: [[], []] };
+  const api = load({ gridPlayer: player, imageExports });
+  for (const layout of ['chart', 'poster']) {
+    const { svg } = api.gridExportSvg('score', 'lv', layout);
+    assert.match(svg, />综合能力图谱<\/text>.*<svg x="38"[^>]+height="400"[^>]*>/);
+    assert.match(svg, /class="radar-mine".*>我的<\/text>.*>全服平均<\/text>.*>评级次数<\/text>/);
+    assert.equal([...svg.matchAll(/class="radar"/g)].length, 1);
+  }
+  const { svg: grid } = api.gridExportSvg('score', 'lv', 'grid');
+  assert.match(grid, /class="radar".*height="230"/);
+  assert.doesNotMatch(grid, />综合能力图谱<\/text>|>评级次数<\/text>/);
+
+  const noRadar = load({ gridPlayer: { ...player, radar: '' }, imageExports }).gridExportSvg('score', 'lv', 'poster').svg;
+  assert.doesNotMatch(noRadar, />综合能力图谱<\/text>/);
+  assert.match(noRadar, />评级次数<\/text>/);
+});
+
 test('mergeGridCatalog: 全曲库补入未游玩谱面，重复键不覆盖 records', () => {
   const api = load();
   const played = [chart({ sid: 'a', lv: 10.4, br: 95, bR: 95 })];
@@ -278,7 +306,7 @@ test('未游玩谱面：无成绩、不可下钻、有评级图标时优先用�
   const merged = api.mergeGridCatalog([], [{ sid: 'b', d: 3, lv: 10.9 }]);
   const cell = api.gridCellHtml(merged[0], 'rate');
   assert.match(cell, /grid-cell--unplayed/);
-  assert.doesNotMatch(cell, /data-chart=/);
+  assert.doesNotMatch(cell, /data-song=/);
   assert.match(cell, /<b>—<\/b>/);
   assert.match(cell, /暂无统计成绩/);
   assert.match(cell, /class="grid-blank"/);
