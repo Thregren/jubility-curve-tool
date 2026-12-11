@@ -31,6 +31,8 @@ import {
   makeRawDumper, makeSampleDumper, HARD_MAX_CONCURRENCY,
 } from './lib/crawl.mjs';
 import * as store from './lib/store.mjs';
+import { backfillPlayAnalysis, PLAY_ANALYSIS_FIELDS } from './lib/ex-judgments.mjs';
+import { makeThrottle } from './lib/log-throttle.mjs';
 
 // 版本闸门：脚本用到 import.meta.dirname（Node 20.11 起才有），太旧的版本给句人话
 const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
@@ -139,7 +141,7 @@ function parseArgs(argv) {
     token: '', caOnly: false, restore: false, help: false,
     noCa: false, caUninstall: false, proxyMode: '', upstream: undefined,
     mitmPort: 0, pacPort: 0, services: [], allServices: false, waitSeconds: 0, doctor: false,
-    statusJson: false,
+    statusJson: false, backfillAnalysis: false,
     // v1.2（需求 5 + 8）
     concurrency: 0, rate: 0, cooldown: 5, fresh: false, noCovers: false, coversOnly: false, since: '', sleepMs: 0,
     library: true,   // 默认补全曲库（约 150 次请求 / 20 秒）；--no-library 关掉
@@ -160,6 +162,7 @@ function parseArgs(argv) {
       case '--restore': o.restore = true; break;
       case '--doctor': o.doctor = true; break;
       case '--status-json': o.statusJson = true; break;
+      case '--backfill-analysis': o.backfillAnalysis = true; break;
       case '--ca-only': o.caOnly = true; break;
       case '--ca-uninstall': o.caUninstall = true; break;
       case '--no-ca': o.noCa = true; break;
@@ -214,6 +217,7 @@ function printHelp() {
     '  --fresh           忽略详情/月度缓存重抓一遍（缓存文件保留，不删）',
     '  --no-covers       跳过曲绘同步',
     '  --covers-only     只跑曲绘同步，不抓游玩数据',
+    '  --backfill-analysis  从 data/raw 的详情归档给已有记录补 segments/timing/exJud，不联网',
     '  --sleep <ms>      每抓完一条详情睡这么多毫秒（默认 0，不睡）',
     '  --library         （默认已开）顺带把整个曲库抓成 data/songs-meta.auto.json（约 150 次请求 / 20 秒）',
     '  --no-library      关掉曲库补全（只抓游玩记录，省 20 秒）',
@@ -287,6 +291,14 @@ let pendingAt = 0;                  // 抓到的时间（ms）
 let tokenWaiters = [];              // 正在等下一个 token 的 promise 回调
 const badTokens = new Set();        // 已经 401 过的 token，别再拿来热加载
 const TOKEN_STORE = path.join(STATE_DIR, 'token-store.json');
+
+// 等 token 的提示节流：截到 → 401 → 再截会来回好几轮，不节流就会一秒一行刷屏。
+// GUI 看的是 emit 事件（进度条/状态），这里只节流人看的 stdout。
+const hintEvery = makeThrottle(60 * 1000);      // 「等 token 中，还剩 N 秒」
+const promptEvery = makeThrottle(60 * 1000);    // 「请重开小程序」
+const bannerEvery = makeThrottle(60 * 1000);    // 「已截到登录态」
+const expireEvery = makeThrottle(10 * 1000);    // 「token 过期」/「热加载」
+let tokenCycles = 0;                            // 本轮运行第几次截 token
 
 function saveTokenStore(token, roleid) {
   try {
@@ -718,10 +730,11 @@ async function waitToken(seconds) {
     console.log('  ✅ 热加载已有 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），跳过截包');
     emit('login', { phase: 'captured', roleid: ROLEID });
   } else {
-    console.log('>>> 请在微信里把「音游街」完全关掉再打开（进首页即可，不必点歌曲；等待 token，最多 ' + seconds + ' 秒）<<<');
+    if (promptEvery('prompt')) {
+      console.log('>>> 请在微信里把「音游街」完全关掉再打开（进首页即可，不必点歌曲；等待 token，最多 ' + seconds + ' 秒）<<<');
+    }
     emit('login', { phase: 'waiting', seconds });
     const t0 = Date.now();
-    let lastRemind = 0;
     let lastWaitEmit = 0;
     while (!session && Date.now() - t0 < seconds * 1000) {
       const left = seconds - Math.floor((Date.now() - t0) / 1000);
@@ -729,8 +742,8 @@ async function waitToken(seconds) {
         lastWaitEmit = Date.now();
         emit('login', { phase: 'waiting', seconds, left, proxy: (() => { try { return sysproxy ? sysproxy.diagnose() : ''; } catch { return ''; } })() });
       }
-      if (left <= 240 && Date.now() - lastRemind > 60000) {
-        lastRemind = Date.now();
+      // 节流的是打印，不是等待：重复进入这个循环（token 过期后重截）不会再从头刷一遍
+      if (left > 0 && hintEvery('token-wait')) {
         const state = (() => { try { return sysproxy ? sysproxy.diagnose() : '（未接管）'; } catch { return '读不出来'; } })();
         console.log('  等 token 中，还剩 ' + left + ' 秒；系统代理：' + state);
       }
@@ -748,24 +761,32 @@ async function waitToken(seconds) {
     emit('login', { phase: why === 'TIMEOUT' ? 'timeout' : 'no-roleid', seconds });
     throw new Error(why);
   }
-  // 先喊一声，别让人以为窗口卡住了
+  // 先喊一声，别让人以为窗口卡住了。
+  // 一分钟内反复截到（旧 token 被 401 → 重新截包）只留一行：那时候横幅已经看过一遍了，
+  // 再刷全屏只会把「详情 xxx/1145」的进度挤走。
+  tokenCycles++;
   const hhmmss = new Date().toTimeString().slice(0, 8);
-  console.log('');
-  console.log('==================================================');
-  console.log('  ✅ 已截到登录态（' + hhmmss + '）');
-  console.log('  ⚠ 现在请退出小程序（返回微信首页即可）');
-  console.log('     原因：服务端每秒只放行约 7~8 个请求，抓取和它抢同一份配额，');
-  console.log('     小程序留在前台会拿到「请求太快了」，表现出来就是界面加载不全。');
-  console.log('  ⏱ 抓取约 1-3 分钟（视记录数），进度会在下面实时打出来；期间别关这个窗口');
-  console.log('  ♻ MITM 与系统代理保持开启：抓取途中 token 过期会自动热加载，不用重启');
-  console.log('==================================================');
-  console.log('');
+  const loud = bannerEvery('banner');
+  if (loud) {
+    console.log('');
+    console.log('==================================================');
+    console.log('  ✅ 已截到登录态（' + hhmmss + '）');
+    console.log('  ⚠ 现在请退出小程序（返回微信首页即可）');
+    console.log('     原因：服务端每秒只放行约 7~8 个请求，抓取和它抢同一份配额，');
+    console.log('     小程序留在前台会拿到「请求太快了」，表现出来就是界面加载不全。');
+    console.log('  ⏱ 抓取约 1-3 分钟（视记录数），进度会在下面实时打出来；期间别关这个窗口');
+    console.log('  ♻ MITM 与系统代理保持开启：抓取途中 token 过期会自动热加载，不用重启');
+    console.log('==================================================');
+    console.log('');
+  } else {
+    console.log('  ✅ 已重新截到登录态（' + hhmmss + '，本轮第 ' + tokenCycles + ' 次），继续抓取');
+  }
   emit('login', { phase: 'captured', roleid: ROLEID });
   // 让小程序把手上那批在途请求跑完再开始抢配额（否则它会被我们挤成「加载不全」）
   const cd = Number(activeOpts && activeOpts.cooldown);
   const wait = Number.isFinite(cd) && cd >= 0 ? cd : 5;
   if (wait > 0) {
-    console.log('  冷却 ' + wait + ' 秒，等小程序的请求先跑完…');
+    if (loud) console.log('  冷却 ' + wait + ' 秒，等小程序的请求先跑完…');
     await sleep(wait * 1000);
   }
   return session.token;
@@ -779,10 +800,14 @@ async function recoverToken() {
   const cached = freshToken();
   if (cached) {
     session = { token: cached };
-    console.log('!! token 过期 → 热加载新 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），抓取继续，不重启');
+    if (expireEvery('reload')) {
+      console.log('!! token 过期 → 热加载新 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），抓取继续，不重启');
+    }
     return;
   }
-  console.log('!! token 过期，等小程序刷新（MITM / 系统代理保持不动，不重新截包）');
+  if (expireEvery('expired')) {
+    console.log('!! token 过期（本轮第 ' + expired + ' 次），等小程序刷新（MITM / 系统代理保持不动，不重新截包）');
+  }
   const perTry = (activeOpts && activeOpts.waitSeconds) || 300;
   for (let i = 0; i < 5; i++) {
     try { await waitToken(perTry); return; } catch (e) { console.log('  这次没等到（' + e.message + '），继续等'); }
@@ -829,8 +854,9 @@ let tokenAttempts = 0;
 // rawDump()/pickDetail()/judgeDelayOf() 已挪到 lib/crawl.mjs（那边是唯一实现），这里只做两个工厂：
 //   rawDump  → data/raw/details-<时间>.ndjson（musicDetail 原文，默认开，YYJ_NO_RAW=1 关）
 //   sample   → data/.detail-sample.json（核对字段名用，YYJ_DUMP_DETAIL=1 才开）
+const rawDetailsDir = path.join(STATE_DIR, 'raw');
 const rawDump = makeRawDumper({
-  dir: path.join(STATE_DIR, 'raw'),
+  dir: rawDetailsDir,
   log: (s) => console.log(s),
   display: (f) => path.relative(HERE, f),
 });
@@ -1551,10 +1577,31 @@ function takeLock() {
   process.on('exit', drop);
 }
 
+// 旧记录补档：老快照里没有 segments/timing/exJud 的局，从 data/raw 的详情归档里补齐。
+// 纯本地操作，不发请求；归档缺了就当没有（删掉 data/raw 的老用户不会因此报错）。
+async function restorePlayAnalysis(records) {
+  const filled = await backfillPlayAnalysis(records, rawDetailsDir, (file, error) => {
+    console.warn('  游玩分析归档读取失败：' + file + '（' + (error.code || '读取错误') + '）');
+  });
+  if (filled) console.log('  从详情归档补齐游玩分析 ' + filled + ' 局');
+  return filled;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) { printHelp(); return; }
   if (opts.statusJson) { await statusJson(); return; }
+  // 只补档：不碰代理、证书、token，纯本地重算
+  if (opts.backfillAnalysis) {
+    takeLock();
+    const snapshot = store.readJson(RECORDS, null);
+    if (!Array.isArray(snapshot)) throw new Error('还没有 data/records.json，先正常跑一次抓取');
+    const filled = await restorePlayAnalysis(snapshot);
+    if (!filled) { console.log('没有需要补的游玩分析字段。'); return; }
+    store.atomicWriteJson(RECORDS, snapshot);
+    console.log('  已写回 ' + path.relative(HERE, RECORDS));
+    return;
+  }
   if (opts.doctor) { await doctor(opts); return; }
   if (opts.restore) {
     const r = restoreFromBackup(PROXY_BACKUP);
@@ -1671,10 +1718,14 @@ async function main() {
   console.log('  分类来源：' + (tagsInfo.tags
     ? rel(tagsInfo.file || '') + '（' + tagsInfo.count + ' 张）'
     : '没有 song-tags.json，只能用启发式猜（rating_info 通了就会自动生成）'));
+  // 缓存报告只读一次：口径过期的条目（缺 segments/timing/exJud 的老缓存）不算命中，
+  // 下面 fetchDetails 会按未命中把它们重抓。
+  const cacheReport = store.loadDetailsReport(CACHE_DIR);
   emit('cache', {
     msg: 'song-tags ' + (tagsInfo.tags ? tagsInfo.count + ' 张' : '无') +
       '；rating_info ' + (ratingInfo.ok ? 'ok（common ' + ratingInfo.common + ' / pickup ' + ratingInfo.pick + '）' : '失败') +
-      '；详情缓存 ' + Object.keys(store.loadDetails(CACHE_DIR)).length + ' 条',
+      '；详情缓存 ' + Object.keys(cacheReport.map).length + ' 条' +
+      (cacheReport.stale ? '（' + cacheReport.stale + ' 条缺新字段待重抓）' : ''),
   });
 
   emit('phase', { name: 'crawl' });
@@ -1698,9 +1749,13 @@ async function main() {
   if (!raw.length) throw new Error('没抓到任何记录');
 
   emit('phase', { name: 'details', total: raw.length });
-  const cacheMap = store.loadDetails(CACHE_DIR);
+  const cacheMap = cacheReport.map;
   const cacheTotal = Object.keys(cacheMap).length;
-  if (cacheTotal) console.log('  详情缓存：' + cacheTotal + ' 条' + (opts.fresh ? '（--fresh：这次不读缓存，抓完照写）' : ''));
+  if (cacheReport.total) {
+    console.log('  详情缓存：' + cacheTotal + ' 条' +
+      (cacheReport.stale ? '（' + cacheReport.stale + ' 条缺游玩分析字段，按未命中重抓）' : '') +
+      (opts.fresh ? '（--fresh：这次不读缓存，抓完照写）' : ''));
+  }
   emit('details-start', { total: raw.length, concurrency });
   let detailed = await fetchDetails({
     api,
@@ -1764,6 +1819,8 @@ async function main() {
     if (r.isHard === 1) out.hard = 1;
     if (r.easyMode === 1) out.easy = 1;
     if (r.exScore != null) out.ex = r.exScore;
+    // 分段表现 / 判定偏差分布 / 完整 EX 判定（详情里没有的字段就不写）
+    for (const field of PLAY_ANALYSIS_FIELDS) if (r[field] != null) out[field] = r[field];
     if (r.isFc === true || r.isFc === 1) out.fc = 1;
     if (r.isExc === 1) out.exc = 1;
     if (r.clear === false) out.clear = 0;
@@ -1784,6 +1841,8 @@ async function main() {
   // 列表就能确认 E 成绩。详情抓取失败时保留旧快照已有的完整记录。
   const mergedOut = store.mergeRecords(prev, recs.filter((r) => r.rating != null || !completeE.has(store.recordKey(r))));
   const all = mergedOut.records;
+  // 本轮详情没覆盖到的老局，用 data/raw 的归档补分析字段（旧快照直接升级，不用重抓）
+  await restorePlayAnalysis(all);
   const mergeInfo = mergedOut.merged;
   const { records, counts } = summarizeSnapshot(all);
   emit('save', { ...counts, failed: bad.length, merged: mergeInfo });

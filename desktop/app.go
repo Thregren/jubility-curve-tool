@@ -1017,6 +1017,14 @@ func (a *App) renderAgain() {
 		s.Substage = "正在重新生成产物"
 		s.Run.StartedAt = time.Now().UnixMilli()
 	})
+	// 重新生成之前先把本机历史记录的游玩分析补上：老快照没有 segments/timing/exJud 时，
+	// 从 data/raw 的详情归档补，纯本地、不联网。没有 records.json 就跳过。
+	if fileExists(filepath.Join(a.stateDir, "records.json")) {
+		if err := a.runNode(ctx, "fetch.mjs", []string{"--backfill-analysis"}, nil); err != nil {
+			a.fail("render", "补齐本机历史记录失败", "确认没有其他抓取正在运行，再试一次。")
+			return
+		}
+	}
 	a.renderOutputs(ctx)
 }
 

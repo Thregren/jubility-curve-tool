@@ -337,6 +337,7 @@ test('pickDetail 提取字段：判定/延迟/新纪录', () => {
     rating: 12.3, musicRate: 88.8, easyMode: 0, perfect: 1, great: 2, good: 3, poor: 4, miss: 5,
     fastCount: 6, slowCount: 7, maxCombos: 8, isExc: 0, isFc: 1, isClear: true, exScore: 9, markerId: 10,
     newRecordCombo: 1, newRecordDelta: 2, newRecordEx: 3, judgeErrors: [],
+    exJPerfect: 0, exPerfect: 3, exGreat: 0, exGood: 0, exPoor: 0, exMiss: 7,
   };
   assert.deepEqual(pickDetail(md, ss), {
     rating: 12.3, musicRate: 88.8, pic: 'p.png',
@@ -346,6 +347,7 @@ test('pickDetail 提取字段：判定/延迟/新纪录', () => {
     fast: 6, slow: 7,
     maxCombos: 8, isExc: 0, isFc: 1, clear: true,
     exScore: 9, markerId: 10,
+    exJud: { jp: 0, p: 3, g: 0, gd: 0, po: 0, ms: 7 },
     newRecord: [1, 2, 3],
     like: true, likeCount: 3, haveScore: 1,
     delay: null,

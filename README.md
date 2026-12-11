@@ -130,6 +130,9 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
 | 基准线 | 优先「同 `定数` + 同 `难度`」下你最佳达成率的中位数（至少 3 张谱面）；样本不足退回同定数中位（不分难度） |
 | 潜力 | `(基准线 − 现在的最佳达成率) × 定数 × 12.5 / 99`，为正是「还有得挖」 |
 | 判定延迟 | `song_score.judgeErrors` 是**数组**（每个音符的判定偏差，毫秒），取平均才是界面上那个数。**负值＝判定偏早（抢拍）**，正值＝偏晚。实测 1145 局里 394 局有值，而且只有 2026-09-01 之后的局才有（版本更新后才记录） |
+| 分段表现 | `song_score.musicGraph` 的 120 段游玩表现，原值 1/2/3/100 → 偏低/中/较高/状态未知；抓取时每四段压进一个字节（第一段在最高两位），存成 40 字符 Base64URL 的 `segments`。长度或原值不符就整条省略。实测 1145 局全有 |
+| 判定偏差分布 | 完整 `judgeErrors` 数组另存成 `timing` = `[样本数, P10, P50, P90, 桶0…桶10]`：桶边界 `-60/-40/-25/-12/-4/4/12/25/40/60`（首桶 `< -60`，中间左闭右开，末桶 `>= 60`），百分位按 `(n-1)×p` 插值到 0.1 ms。空数组或畸形值省略。实测 1145 局里 394 局有 |
+| 完整 EX 判定 | `exJPerfect/exPerfect/exGreat/exGood/exPoor/exMiss` → `exJud` 的 `jp/p/g/gd/po/ms`；六项齐全且合计 > 0 才写（全零是接口占位），`jp: 0` 在合计 > 0 时是真 0。J-PERFECT 占比 = `jp / 六项和`，**分母含 MISS**。实测 664 局有；普通判定 `jud` 与 EX 分 `ex` 各记各的 |
 | 模式 | `musicDetail.isHard`（HARD）／`song_score.easyMode`（EASY），其余算 NORMAL。实测 14 局 HARD |
 | 判定质量 | 由 `perfect/great/good/poor/miss` 算：非 PERFECT 率（越低越准）、MISS 率（断谱）、连击率（最大连击÷物量）、密度（物量÷曲长） |
 | FAST/SLOW | `song_score.fastCount` / `slowCount`：判定偏早/偏晚的音符数。实测 FAST 46118 : SLOW 18711 |
@@ -155,6 +158,7 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
     ./run.command --fresh         忽略本地缓存重抓（缓存文件不删）
     ./run.command --no-covers     跳过封面与图标同步
     ./run.command --covers-only   只同步封面/图标，不抓记录
+    ./run.command --backfill-analysis  用 data/raw 的详情归档给旧快照补 segments/timing/exJud（不联网）
     ./run.command --since 202601  只抓指定月份往后的记录
     ./run.command --library       把全曲库补进 data/songs-meta.auto.json（**v1.2 起默认开**，约 150 次请求 / 20 秒）
     ./run.command --no-library    关掉曲库补全，只抓游玩记录（省 20 秒）
@@ -201,6 +205,8 @@ jubility 构成、逐日判定延迟（有数据时）、最近刷新的个人�
 ## 换数据 / 换机器
 
 - 抓取会整份覆盖 `data/records.json`（失败时不动原文件）；也可以手动把记录按同样字段写进去，再跑 `node report.mjs`。
+- v1.5.1 及以前的快照没有 `segments` / `timing` / `exJud`：只要 `data/raw/` 的详情归档还在，`node fetch.mjs --backfill-analysis` 就能就地补齐（按 id+playTime+songId+难度低三位+普通分认同一局，重复跑不改数据），不用重抓。
+- v1.5.2 起详情缓存带口径版本（`DETAIL_CACHE_VERSION`）：**缓存里缺这三个字段的条目会被自动当成未命中重抓**，日志里会写「N 条缺游玩分析字段，按未命中重抓」。所以升级后直接跑一次抓取就够，不用手动 `--fresh`。
 - 换机器：把整个目录拷过去（含 `runtime/`、`certs/`、`data/`）就能直接双击跑；只拷代码不拷 `runtime/` 的话，目标机器需要 Node ≥ 20.11。
 - 曲名/世代来自 `data/songs-meta.json`（本地曲库导的），缺的用 `covers/pics.json` 兜底。大批换记录后才需要 `node meta.mjs --db /path/to/jubeat.db`。
 
