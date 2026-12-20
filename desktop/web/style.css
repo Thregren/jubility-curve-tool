@@ -566,6 +566,43 @@ code { font: var(--size-meta)/1.6 var(--mono); }
 .archive-file:hover { background: var(--inset); }
 .archive-file strong { overflow-wrap: anywhere; }
 .archive-file svg { width: 15px; height: 15px; color: var(--accent); }
+
+.upload-box {
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+.upload-box h2 { font-size: var(--size-heading); line-height: 1.4; margin-bottom: 4px; }
+.upload-box p { color: var(--muted); font-size: var(--size-body); overflow-wrap: anywhere; }
+.upload-box p + p { margin-top: 4px; }
+.upload-box a { color: var(--accent); font-weight: 640; text-decoration: underline; text-underline-offset: 2px; }
+.upload-hint { font-size: var(--size-meta) !important; }
+.token-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.token-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: var(--size-body)/1.5 var(--sans);
+}
+.token-row input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.token-row input::placeholder { color: var(--muted); opacity: .8; }
+.upload-status {
+  margin-top: 9px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--inset);
+  color: var(--muted);
+  font-size: var(--size-meta);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.upload-status.error { background: var(--danger-soft); color: var(--danger); }
+.upload-status.ok { background: var(--accent-soft); color: var(--accent); }
 .file-meta { color: var(--muted); font-size: var(--size-meta); }
 
 .file-type {

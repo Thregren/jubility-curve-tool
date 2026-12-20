@@ -228,16 +228,13 @@ func (a *App) shutdown(srv *http.Server) {
 		return
 	}
 	a.quitting = true
-	a.mu.Unlock()
-
-	a.mu.Lock()
-	cancel := context.CancelFunc(nil)
+	cancelJob := context.CancelFunc(nil)
 	if a.job != nil {
-		cancel = a.job.cancel
+		cancelJob = a.job.cancel
 	}
 	a.mu.Unlock()
-	if cancel != nil {
-		cancel()
+	if cancelJob != nil {
+		cancelJob()
 	}
 	// fetch.mjs 自己会还原；这里再兜一次，防止子进程被强杀。
 	a.restoreProxy(20 * time.Second)
@@ -246,9 +243,12 @@ func (a *App) shutdown(srv *http.Server) {
 	defer cancel()
 	_ = srv.Shutdown(ctx)
 	a.removeSession()
+	a.logMu.Lock()
 	if a.logFile != nil {
-		a.logFile.Close()
+		_ = a.logFile.Close()
+		a.logFile = nil
 	}
+	a.logMu.Unlock()
 }
 
 func (a *App) initialCheck() {

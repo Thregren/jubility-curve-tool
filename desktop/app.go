@@ -50,6 +50,7 @@ type PortsInfo struct {
 type DataInfo struct {
 	Records      int    `json:"records"`
 	EPlays       int    `json:"ePlays"`
+	ZeroPlays    int    `json:"zeroPlays"`
 	Charts       int    `json:"charts"`
 	Days         int    `json:"days"`
 	First        string `json:"first"`
@@ -117,6 +118,18 @@ type ErrorInfo struct {
 	Detail  string `json:"detail,omitempty"`
 }
 
+// UploadInfo 是「上传到谱面查看器」的界面状态：Configured 只表示系统凭据库里有没有令牌，
+// 令牌本身从不进 State / 日志 / 导出文件。
+type UploadInfo struct {
+	Configured   bool   `json:"configured"`
+	HasData      bool   `json:"hasData"`
+	HasPlayer    bool   `json:"hasPlayer"`
+	HasAvatar    bool   `json:"hasAvatar"`
+	TokenInvalid bool   `json:"tokenInvalid,omitempty"`
+	Phase        string `json:"phase,omitempty"`
+	Message      string `json:"message,omitempty"`
+}
+
 type State struct {
 	Rev        int64       `json:"rev"`
 	Version    string      `json:"version"`
@@ -128,6 +141,7 @@ type State struct {
 	Run        RunInfo     `json:"run"`
 	Env        EnvInfo     `json:"env"`
 	Output     *OutputInfo `json:"output,omitempty"`
+	Upload     UploadInfo  `json:"upload"`
 	Error      *ErrorInfo  `json:"error,omitempty"`
 	Logs       []LogLine   `json:"logs"`
 	ServerTime int64       `json:"serverTime"`
@@ -140,6 +154,7 @@ type job struct {
 
 type App struct {
 	mu       sync.Mutex
+	logMu    sync.Mutex // 保护 logFile：日志写入与退出关闭不能互相踩
 	dataRoot string
 	appDir   string
 	nodePath string
@@ -157,6 +172,7 @@ type App struct {
 	quitting    bool
 	quitCh      chan struct{}
 	fetchFatal  string
+	uploadFatal string
 	archiveNote string
 }
 
@@ -178,11 +194,13 @@ func (a *App) logf(level, format string, args ...any) {
 	}
 	a.state.Rev++
 	a.mu.Unlock()
+	a.logMu.Lock()
 	if a.logFile != nil {
 		for _, line := range lines {
 			fmt.Fprintf(a.logFile, "%s [%s] %s\n", now.Format("2006-01-02 15:04:05"), level, line)
 		}
 	}
+	a.logMu.Unlock()
 }
 
 func (a *App) setState(fn func(*State)) {
@@ -320,6 +338,12 @@ func childEnv() []string {
 }
 
 func (a *App) runNode(ctx context.Context, script string, args []string, onEvent func(map[string]any)) error {
+	return a.runNodeWithInput(ctx, script, args, "", onEvent)
+}
+
+// runNodeWithInput 允许给子进程 stdin 写一小段数据后立即关闭（上传令牌经管道传入，不落 argv）。
+// 普通抓取/渲染不传 input，stdin 写端保持打开到进程结束（Node 用它感知宿主是否还活着）。
+func (a *App) runNodeWithInput(ctx context.Context, script string, args []string, input string, onEvent func(map[string]any)) error {
 	cmd := a.nodeCommand(ctx, script, args)
 	stdinR, stdinW, err := os.Pipe()
 	if err != nil {
@@ -346,6 +370,12 @@ func (a *App) runNode(ctx context.Context, script string, args []string, onEvent
 	// 父进程活着时保持写端；进程被强杀时 OS 会关掉它，Node 侧收到 EOF 会还原代理。
 	_ = stdinR.Close()
 	defer stdinW.Close()
+	if input != "" {
+		// 写入后马上关掉写端，子进程的 stdin 读到 EOF；upload.mjs --save-token 就等这个
+		if _, werr := io.WriteString(stdinW, input); werr == nil {
+			_ = stdinW.Close()
+		}
+	}
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() {
@@ -400,12 +430,35 @@ func (a *App) handleNodeLine(line string, onEvent func(map[string]any)) {
 	a.logf(level, "%s", line)
 }
 
+// refreshLocalUploadInfo 只读检查本地是否已有可上传的快照（不抓取、不联网）。
+// 这样用户装好工具/上次抓过数据后，可以直接从首页上传已有数据。
+func (a *App) refreshLocalUploadInfo() {
+	stateDir := a.stateDir
+	hasData := stateDir != "" && fileExists(filepath.Join(stateDir, "records.json"))
+	hasPlayer := stateDir != "" && fileExists(filepath.Join(stateDir, "player.json"))
+	hasAvatar := false
+	if stateDir != "" {
+		for _, name := range []string{"avatar.png", "avatar.jpg", "avatar.jpeg", "avatar.webp", "avatar.gif"} {
+			if fileExists(filepath.Join(stateDir, name)) {
+				hasAvatar = true
+				break
+			}
+		}
+	}
+	a.setState(func(s *State) {
+		s.Upload.HasData = hasData
+		s.Upload.HasPlayer = hasPlayer
+		s.Upload.HasAvatar = hasAvatar
+	})
+}
+
 // ---------- 环境检查 ----------
 
 func (a *App) checkEnv(auto bool) {
 	ctx, j, err := a.beginJob("check")
 	if err != nil {
-		a.fail("check", "环境检查没有启动", "上一个操作还在跑，请稍等一秒再试。")
+		// 并发请求下可能晚一步才跑到这里：另一个任务已经占住 job，不能把它的状态改成 error
+		a.logf("warn", "环境检查没有启动：%s", shortError(err))
 		return
 	}
 	defer a.endJob(j)
@@ -444,6 +497,12 @@ func (a *App) checkEnv(auto bool) {
 		return
 	}
 	a.applyStatus(status)
+	a.refreshLocalUploadInfo()
+	if configured, uerr := a.fetchUploadStatus(ctx); uerr == nil {
+		a.setState(func(s *State) { s.Upload.Configured = configured })
+	} else if ctx.Err() == nil {
+		a.logf("warn", "上传令牌状态读取失败：%s", shortError(uerr))
+	}
 	a.setState(func(s *State) {
 		s.Phase = "idle"
 		s.Substage = ""
@@ -518,7 +577,7 @@ func (a *App) applyStatus(st map[string]any) {
 	}
 	if d, ok := st["data"].(map[string]any); ok {
 		env.Data = &DataInfo{
-			Records: integer(d["records"]), EPlays: integer(d["ePlays"]), Charts: integer(d["charts"]), Days: integer(d["days"]),
+			Records: integer(d["records"]), EPlays: integer(d["ePlays"]), ZeroPlays: integer(d["zeroPlays"]), Charts: integer(d["charts"]), Days: integer(d["days"]),
 			First: str(d["first"]), Last: str(d["last"]), FetchedAt: str(d["fetchedAt"]),
 			DetailFailed: integer(d["detailFailed"]),
 		}
@@ -535,12 +594,226 @@ func (a *App) applyStatus(st map[string]any) {
 	}
 }
 
+func (a *App) fetchUploadStatus(ctx context.Context) (bool, error) {
+	var st map[string]any
+	err := a.runNode(ctx, "upload.mjs", []string{"--status-json"}, func(ev map[string]any) {
+		if str(ev["type"]) == "upload-status" {
+			if m, ok := ev["status"].(map[string]any); ok {
+				st = m
+			}
+		}
+	})
+	if err != nil {
+		return false, err
+	}
+	if st == nil {
+		return false, errors.New("没有拿到上传令牌状态")
+	}
+	return boolean(st["configured"]), nil
+}
+
+// ---------- 上传到谱面查看器 ----------
+
+// applyUploadEvent 更新界面的上传状态；令牌内容不会出现在事件里。
+func (a *App) applyUploadEvent(ev map[string]any) {
+	if str(ev["type"]) != "upload" {
+		return
+	}
+	switch str(ev["event"]) {
+	case "start":
+		files := make([]string, 0, 3)
+		if arr, ok := ev["files"].([]any); ok {
+			for _, x := range arr {
+				if name := str(x); name != "" {
+					files = append(files, name)
+				}
+			}
+		}
+		msg := "正在上传：" + strings.Join(files, "、")
+		a.setState(func(s *State) {
+			s.Upload.Phase = "uploading"
+			s.Upload.Message = msg
+		})
+	case "file":
+		file := str(ev["file"])
+		state := str(ev["state"])
+		switch state {
+		case "attempt":
+			a.setState(func(s *State) {
+				s.Upload.Phase = "uploading"
+				s.Upload.Message = "正在上传 " + file + "…"
+			})
+		case "retry":
+			wait := integer(ev["waitMs"])
+			secs := (wait + 999) / 1000
+			if secs < 0 {
+				secs = 0
+			}
+			a.setState(func(s *State) {
+				s.Upload.Phase = "uploading"
+				s.Upload.Message = fmt.Sprintf("%s 暂时失败，%d 秒后重试…", file, secs)
+			})
+		}
+	case "error":
+		msg := str(ev["message"])
+		status := integer(ev["status"])
+		invalid := boolean(ev["tokenInvalid"]) || status == 401 || status == 403
+		a.mu.Lock()
+		a.uploadFatal = msg
+		a.mu.Unlock()
+		if msg != "" {
+			a.setState(func(s *State) {
+				s.Upload.Phase = "error"
+				s.Upload.Message = msg
+				if invalid {
+					s.Upload.TokenInvalid = true
+				}
+			})
+		}
+	case "done":
+		summary := str(ev["summary"])
+		a.setState(func(s *State) {
+			s.Upload.Phase = "done"
+			s.Upload.Message = summary
+			s.Upload.TokenInvalid = false
+		})
+	}
+}
+
+func (a *App) uploadTokenJob(save bool, token string) {
+	ctx, j, err := a.beginJob("upload-token")
+	if err != nil {
+		a.logf("warn", "上传令牌操作没有启动：%s", shortError(err))
+		return
+	}
+	defer a.endJob(j)
+	action := "清除上传令牌"
+	args := []string{"--clear-token"}
+	input := ""
+	if save {
+		action = "保存上传令牌"
+		args = []string{"--save-token"}
+		input = token + "\n"
+	}
+	a.mu.Lock()
+	a.uploadFatal = ""
+	a.mu.Unlock()
+	a.setState(func(s *State) {
+		s.Upload.Phase = "saving"
+		s.Upload.Message = "正在" + action + "…"
+	})
+	a.logf("info", "开始%s", action)
+	err = a.runNodeWithInput(ctx, "upload.mjs", args, input, a.applyUploadEvent)
+	if ctx.Err() != nil {
+		a.setState(func(s *State) {
+			s.Upload.Phase = "idle"
+			s.Upload.Message = "操作已取消"
+		})
+		return
+	}
+	if err != nil {
+		a.mu.Lock()
+		msg := a.uploadFatal
+		a.mu.Unlock()
+		if msg == "" {
+			msg = action + "失败：" + shortError(err)
+		}
+		a.setState(func(s *State) {
+			s.Upload.Phase = "error"
+			s.Upload.Message = msg
+		})
+		a.logf("err", "%s", msg)
+		return
+	}
+	configured, serr := a.fetchUploadStatus(ctx)
+	if serr != nil {
+		configured = save
+	}
+	doneMsg := action + "成功"
+	if save {
+		doneMsg = "上传令牌已保存到系统凭据库"
+	} else {
+		doneMsg = "已清除上传令牌"
+	}
+	a.setState(func(s *State) {
+		s.Upload.Configured = configured
+		s.Upload.TokenInvalid = false
+		s.Upload.Phase = "idle"
+		s.Upload.Message = doneMsg
+	})
+	a.logf("info", "%s", doneMsg)
+}
+
+func (a *App) uploadJob() {
+	ctx, j, err := a.beginJob("upload")
+	if err != nil {
+		a.logf("warn", "上传没有启动：%s", shortError(err))
+		return
+	}
+	defer a.endJob(j)
+	// 不抓取也能上传：每次点上传时重新看一眼本地状态目录里有没有上次留下的快照
+	a.refreshLocalUploadInfo()
+	a.mu.Lock()
+	configured := a.state.Upload.Configured
+	hasData := a.state.Upload.HasData
+	a.uploadFatal = ""
+	a.mu.Unlock()
+	if !configured {
+		a.setState(func(s *State) {
+			s.Upload.Phase = "error"
+			s.Upload.Message = "还没有配置上传令牌：请登录谱面查看器，在「我的账号 → 外部工具上传」生成令牌，再粘贴到下方保存。"
+		})
+		return
+	}
+	if !hasData {
+		a.setState(func(s *State) {
+			s.Upload.Phase = "error"
+			s.Upload.Message = "本机还没有可上传的游戏数据（找不到 records.json）。可以先完成一次抓取，或把已有的数据目录放到本机后点「重新检查」。"
+		})
+		return
+	}
+	a.setState(func(s *State) {
+		s.Upload.Phase = "uploading"
+		s.Upload.Message = "正在准备上传…"
+	})
+	a.logf("info", "开始上传游戏数据到 ub.thregren.world")
+	err = a.runNode(ctx, "upload.mjs", nil, a.applyUploadEvent)
+	if ctx.Err() != nil {
+		a.setState(func(s *State) {
+			s.Upload.Phase = "idle"
+			s.Upload.Message = "上传已取消"
+		})
+		return
+	}
+	if err != nil {
+		a.mu.Lock()
+		msg := a.uploadFatal
+		a.mu.Unlock()
+		if msg == "" {
+			msg = "上传失败：" + shortError(err)
+		}
+		a.setState(func(s *State) {
+			s.Upload.Phase = "error"
+			s.Upload.Message = msg
+		})
+		a.logf("err", "上传失败：%s", msg)
+		return
+	}
+	a.setState(func(s *State) {
+		s.Upload.TokenInvalid = false
+		if s.Upload.Phase != "done" {
+			s.Upload.Phase = "done"
+			s.Upload.Message = "上传完成"
+		}
+	})
+}
+
 // ---------- 证书 ----------
 
 func (a *App) certJob(uninstall bool) {
 	ctx, j, err := a.beginJob("cert")
 	if err != nil {
-		a.fail("cert", "证书操作没有启动", "上一个操作还在跑，请稍等一秒再试。")
+		a.logf("warn", "证书操作没有启动：%s", shortError(err))
 		return
 	}
 	defer a.endJob(j)
@@ -642,7 +915,7 @@ func cmdQuote(s string) string {
 func (a *App) captureJob() {
 	ctx, j, err := a.beginJob("capture")
 	if err != nil {
-		a.fail("capture", "抓取没有启动", "上一个操作还在跑，请稍等一秒再试。")
+		a.logf("warn", "抓取没有启动：%s", shortError(err))
 		return
 	}
 	defer a.endJob(j)
@@ -690,6 +963,9 @@ func (a *App) captureJob() {
 	if ctx.Err() != nil {
 		a.fail("capture", "已取消抓取", "系统代理已经还原。可以重新开始，或者先检查环境。")
 		return
+	}
+	if err == nil {
+		a.refreshLocalUploadInfo()
 	}
 	if err != nil {
 		a.mu.Lock()
@@ -866,7 +1142,7 @@ func (a *App) applyFetchEvent(ev map[string]any) {
 		a.setSubstage("正在写入游玩快照")
 	case "done":
 		stats := DataInfo{
-			Records: integer(ev["records"]), EPlays: integer(ev["ePlays"]), Charts: integer(ev["charts"]), Days: integer(ev["days"]),
+			Records: integer(ev["records"]), EPlays: integer(ev["ePlays"]), ZeroPlays: integer(ev["zeroPlays"]), Charts: integer(ev["charts"]), Days: integer(ev["days"]),
 			DetailFailed: integer(ev["detailFailed"]),
 		}
 		a.setState(func(s *State) {
@@ -877,7 +1153,7 @@ func (a *App) applyFetchEvent(ev map[string]any) {
 		})
 		a.setProgress(67)
 		a.setSubstage(fmt.Sprintf("抓完了：%d 条记录 / %d 张谱面", stats.Records, stats.Charts))
-		a.logf("info", "抓取完成：%d 条记录，%d 张谱面，%d 个游玩日，E %d 局另计", stats.Records, stats.Charts, stats.Days, stats.EPlays)
+		a.logf("info", "抓取完成：%d 条记录，%d 张谱面，%d 个游玩日，E %d 局 / 0 分 %d 局另计", stats.Records, stats.Charts, stats.Days, stats.EPlays, stats.ZeroPlays)
 		if stats.DetailFailed > 0 {
 			a.logf("warn", "有 %d 条详情最终没拿到，已跳过（不影响其它记录）", stats.DetailFailed)
 		}
@@ -976,6 +1252,7 @@ func (a *App) renderOutputs(ctx context.Context) {
 		}
 		stats.Records = integer(ev["records"])
 		stats.EPlays = integer(ev["ePlays"])
+		stats.ZeroPlays = integer(ev["zeroPlays"])
 		stats.Charts = integer(ev["charts"])
 		stats.Days = integer(ev["days"])
 		stats.First = str(ev["first"])
@@ -1005,7 +1282,7 @@ func (a *App) renderOutputs(ctx context.Context) {
 func (a *App) renderAgain() {
 	ctx, j, err := a.beginJob("render")
 	if err != nil {
-		a.fail("render", "生成没有启动", "上一个操作还在跑，请稍等一秒再试。")
+		a.logf("warn", "生成没有启动：%s", shortError(err))
 		return
 	}
 	defer a.endJob(j)
@@ -1284,6 +1561,8 @@ func (a *App) handleAction(name string) error {
 			s.Phase = "capturing"
 			s.Substage = "正在启动本地代理"
 			s.Progress = 1
+			s.Upload.Phase = ""
+			s.Upload.Message = ""
 		})
 		go a.captureJob()
 	case "cancel":
@@ -1294,6 +1573,9 @@ func (a *App) handleAction(name string) error {
 		}
 		go a.restoreJob()
 	case "retry":
+		if err := a.ensureIdle(); err != nil {
+			return err
+		}
 		a.retry()
 	case "render-again":
 		if err := a.ensureIdle(); err != nil {
@@ -1326,9 +1608,21 @@ func (a *App) handleAction(name string) error {
 			s.Output = nil
 			s.Progress = 0
 			s.Substage = ""
+			s.Upload.Phase = ""
+			s.Upload.Message = ""
 			s.Run = RunInfo{}
 		})
 		go a.checkEnv(false)
+	case "upload":
+		if err := a.ensureIdle(); err != nil {
+			return err
+		}
+		go a.uploadJob()
+	case "clear-upload-token":
+		if err := a.ensureIdle(); err != nil {
+			return err
+		}
+		go a.uploadTokenJob(false, "")
 	case "refresh":
 		// 界面轮询本身就会 touch，这里只用来保持连接
 	default:
@@ -1347,6 +1641,9 @@ func (a *App) ensureIdle() error {
 }
 
 func (a *App) retry() {
+	if err := a.ensureIdle(); err != nil {
+		return
+	}
 	a.mu.Lock()
 	e := a.state.Error
 	a.mu.Unlock()
@@ -1369,7 +1666,7 @@ func (a *App) retry() {
 func (a *App) restoreJob() {
 	ctx, j, err := a.beginJob("restore")
 	if err != nil {
-		a.fail("check", "还原没有启动", "上一个操作还在跑，请稍等一秒再试。")
+		a.logf("warn", "还原没有启动：%s", shortError(err))
 		return
 	}
 	defer a.endJob(j)

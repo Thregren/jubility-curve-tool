@@ -241,7 +241,7 @@ function radarCardHtml(profile) {
 // ---------- 评级次数（EXC → D 分布 + 单独列出的 E 局数） ----------
 const GRADE_BAR_COLORS = ['#ffd166', '#ffd166', '#ffcf5c', '#f7b731', '#f2705a', '#f79a3e', '#7ec8e3', '#8ea6f4'];
 
-function gradeCardHtml(profile, icons, ePlays) {
+function gradeCardHtml(profile, icons, ePlays, zeroPlays = 0) {
   const rows = gradeRows(profile);
   const total = rows[0].total;
   const tile = (r, label) => {
@@ -263,7 +263,8 @@ function gradeCardHtml(profile, icons, ePlays) {
     ${total ? `<div class="grade-grid">${tiles}</div>
     <div class="grade-bar" role="img" aria-label="评级分布">${bar}</div>
     <p class="hint">D 及以上 ${intc(total)} 张谱面 · 最高评级 ${esc(top.name)} ×${intc(top.count)} · 中位数 ${esc(median)}</p>` : ''}
-    ${tile({ grade: 1, name: 'E', count: ePlays }, 'E · 局数单独统计')}
+    ${tile({ grade: 1, name: 'E', count: ePlays }, 'E（1–499,999 分）· 局数单独统计')}
+    ${zeroPlays ? tile({ grade: 0, name: '0分', count: zeroPlays }, '0 分 / 未完成 · 不计入 E 级') : ''}
   </section>`;
 }
 
@@ -394,7 +395,7 @@ async function renderHtml(m, meta, opts) {
   const dipNote = dip && dip.delta < -50
     ? `<p class="note">${dip.date} 的 ${f1(dip.delta)} 是真实回落：2026-06-30 起 PICK UP 换代（解禁 II 入池、解禁 I 转 COMMON），服务器当天重算过 jubility，不是数据出错。</p>`
     : '';
-  const playerCards = [radarCardHtml(profile), gradeCardHtml(profile, gradeIcons, m.ePlays)].filter(Boolean);
+  const playerCards = [radarCardHtml(profile), gradeCardHtml(profile, gradeIcons, m.ePlays, m.zeroPlays)].filter(Boolean);
   const playerGrid = `<div class="player-grid">${playerCards.join('')}</div>`;
 
   const html = `<!doctype html>
@@ -569,7 +570,7 @@ async function renderHtml(m, meta, opts) {
 
     <div class="card">
       <h3 class="card-title">逐日汇总</h3>
-      <p class="hint">点击日期可查看当日记录。游玩局数按 D 及以上成绩汇总，E 局数在概览单列。新谱面指当天首次取得有效成绩的谱面。${m.delay.n ? '延迟仅统计有数据的局，负值表示偏早。' : ''}</p>
+      <p class="hint">点击日期可查看当日记录。游玩局数按 D 及以上成绩汇总；E（1–499,999 分）与 0 分 / 未完成记录在概览分别单列（0 分不算 E 级）。新谱面指当天首次取得有效成绩的谱面。${m.delay.n ? '延迟仅统计有数据的局，负值表示偏早。' : ''}</p>
       <div class="scroll" style="max-height:460px"><table>
         <thead><tr><th scope="col">游玩日</th><th scope="col" class="n">总局数</th><th scope="col" class="n">有效局数</th>${m.modes.hasData ? '<th scope="col" class="n">HARD 局数</th><th scope="col" class="n">FC 局数</th><th scope="col" class="n">EXC 局数</th>' : ''}<th scope="col" class="n">新谱面</th><th scope="col" class="n">刷新个人最佳</th>
         <th scope="col" class="n">榜内最低单曲值</th><th scope="col" class="n">best60 合计</th><th scope="col" class="n">较上一游玩日</th><th scope="col" class="n">有效局平均达成率</th>${m.delay.n ? '<th scope="col" class="n">平均判定延迟（ms）</th>' : ''}</tr></thead>
@@ -1014,11 +1015,11 @@ async function main() {
   try { meta = JSON.parse(fs.readFileSync(path.join(metaDir, 'fetch-meta.json'), 'utf8')); } catch {}
   const songMeta = loadMeta(HERE, { fs, path });
   const m = buildSnapshotModel(raw, songMeta);
-  if (!m.rows.length && !m.ePlays) { console.error('快照里没有可用记录'); process.exit(1); }
+  if (!m.rows.length && !m.ePlays && !m.zeroPlays) { console.error('快照里没有可用记录'); process.exit(1); }
   m.player = loadPlayer(metaDir);
-  console.log('游玩记录：' + intc(m.rows.length) + ' 局 · E ' + intc(m.ePlays) + ' 局（单独计数）');
+  console.log('游玩记录：' + intc(m.rows.length) + ' 局 · E ' + intc(m.ePlays) + ' 局 · 0 分 ' + intc(m.zeroPlays) + ' 局（单独计数）');
   emit('report-stats', {
-    records: m.rows.length, ePlays: m.ePlays, charts: m.chartTable.length,
+    records: m.rows.length, ePlays: m.ePlays, zeroPlays: m.zeroPlays, charts: m.chartTable.length,
     days: m.dayModel.daily.length, first: m.dayModel.dates[0] || '', last: m.dayModel.dates.at(-1) || '',
   });
 

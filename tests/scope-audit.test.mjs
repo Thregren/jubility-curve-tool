@@ -195,7 +195,7 @@ test('songGroups 只列纳入统计的谱面难度', () => {
 
 // ---------- (e) E 评级单独计数 ----------
 
-test('E 成绩的局数与其他统计独立，包括 0 分和没有详情的旧记录', () => {
+test('E 级（正分）与 0 分 / 未完成记录分开计数，都不进入统计', () => {
   const raw = [
     rec(10000001, 1, 8, 70, 950000, 70.7),
     rec(10000001, 1, 8, 0, 0, 0),
@@ -205,7 +205,8 @@ test('E 成绩的局数与其他统计独立，包括 0 分和没有详情的旧
     rec(10000005, 3, 9, 70, 810000, 80, { g: 1, easy: 1 }),
   ];
   const m = buildSnapshotModel(raw, META);
-  assert.equal(m.ePlays, 4);
+  assert.equal(m.ePlays, 3, 'E 级 = 499999 + g=E + g=1(正分)，0 分不算 E');
+  assert.equal(m.zeroPlays, 1, 'score=0 的 g=1 记录单独计为 0 分局');
   assert.equal(m.rows.length, 2);
   assert.equal(m.chartTable.length, 2);
   assert.equal(m.chartTable.find((c) => c.chart === '10000001_1').plays, 1);
@@ -219,7 +220,8 @@ test('E 成绩的局数与其他统计独立，包括 0 分和没有详情的旧
   assert.equal(m.modes.easy, 0);
 
   const onlyE = buildSnapshotModel([raw[1], raw[2], raw[4]], META);
-  assert.equal(onlyE.ePlays, 3);
+  assert.equal(onlyE.ePlays, 2, '只有正分的 E 级成绩算 E');
+  assert.equal(onlyE.zeroPlays, 1);
   assert.deepEqual(onlyE.rows, []);
   assert.deepEqual(onlyE.dayModel.daily, []);
   assert.deepEqual(onlyE.best60, []);

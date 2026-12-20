@@ -478,7 +478,7 @@ export function renderPoster(model, paint = LIGHT_PENS) {
     + ' · 生成 ' + new Date().toLocaleString('zh-CN', { hour12: false })
     + ' · 最后游玩 ' + last.date, { size: 16, fill: INK3 }));
   parts.push(T(PAD, y + 26, '单曲 jubility 取服务端 rating · COMMON / PICK UP 各取 30 张历史最佳 · E '
-    + model.ePlays + ' 局另计', { size: 16, fill: INK3 }));
+    + model.ePlays + ' 局 / 0 分 ' + (model.zeroPlays ?? 0) + ' 局另计', { size: 16, fill: INK3 }));
   const H = Math.round(y + 62);
 
   const drawing = parts.join('\n');
@@ -502,7 +502,7 @@ function loadModel(dataFile) {
   const raw = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
   const meta = loadMeta(HERE, { fs, path });
   const m = buildSnapshotModel(raw, meta);
-  if (!m.rows.length && !m.ePlays) { console.error('数据快照里没有可用记录'); process.exit(1); }
+  if (!m.rows.length && !m.ePlays && !m.zeroPlays) { console.error('数据快照里没有可用记录'); process.exit(1); }
   m.player = loadPlayer(STATE_DIR);
   let fetchedAt = '';
   try { fetchedAt = JSON.parse(fs.readFileSync(path.join(STATE_DIR, 'fetch-meta.json'), 'utf8')).fetchedAt || ''; } catch {}
@@ -562,7 +562,7 @@ function parseArgs(argv) {
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const model = loadModel(opts.data);
-  if (!model.rows.length) { console.log('E ' + model.ePlays + ' 局，暂无 D 及以上成绩可绘制'); return; }
+  if (!model.rows.length) { console.log('E ' + model.ePlays + ' 局 / 0 分 ' + (model.zeroPlays ?? 0) + ' 局，暂无 D 及以上成绩可绘制'); return; }
 
   const outDir = path.resolve(opts.out);
   fs.mkdirSync(outDir, { recursive: true });

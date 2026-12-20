@@ -34,14 +34,14 @@ const kb = (n) => (n > 1024 * 1024 ? (n / 1048576).toFixed(1) + ' MB' : Math.rou
 const RECORDS = path.join(ROOT, 'data', 'records.json');
 const META = path.join(ROOT, 'data', 'fetch-meta.json');
 const raw = readJson(RECORDS, null);
-const { records: recs, ePlays } = splitEPlays(Array.isArray(raw) ? raw : []);
+const { records: recs, ePlays, zeroPlays } = splitEPlays(Array.isArray(raw) ? raw : []);
 const meta = readJson(META, {});
 if (!Array.isArray(raw) || !raw.length) {
   fail('快照', 'data/records.json 不存在或为空（先跑 node fetch.mjs）');
 } else {
   const charts = new Set(recs.map((r) => r.sid + '_' + r.d));
   const days = new Set(recs.map((r) => new Date(r.t * 1000 + 8 * 3600e3).toISOString().slice(0, 10)));
-  pass('快照', `${recs.length} 条 / ${charts.size} 谱面 / ${days.size} 天 / ${new Set(recs.map((r) => r.sid)).size} 首 · E ${ePlays} 局另计`);
+  pass('快照', `${recs.length} 条 / ${charts.size} 谱面 / ${days.size} 天 / ${new Set(recs.map((r) => r.sid)).size} 首 · E ${ePlays} 局 / 0 分 ${zeroPlays} 局另计`);
   const src = { tag: 0, guess: 0, default: 0, none: 0 };
   for (const r of recs) {
     const k = r.scopeSrc || 'none';

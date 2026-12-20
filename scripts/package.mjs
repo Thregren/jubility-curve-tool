@@ -70,6 +70,7 @@ try {
   // 1) 代码
   const topFiles = ['fetch.mjs', 'chart.mjs', 'poster.mjs', 'report.mjs', 'covers.mjs', 'radar.mjs', 'meta.mjs',
     'capture.mjs',   // 截包找分类（rating_info / COMMON·PICK UP 榜单）
+    'upload.mjs',    // 上传快照到谱面查看器 ub.thregren.world
     'README.md', '使用说明.md', 'run.command', 'run.bat', '.gitignore'];
   for (const f of topFiles) {
     const src = path.join(HERE, f);

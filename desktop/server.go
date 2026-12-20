@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path/filepath"
+	"strings"
 )
 
 const sessionCookie = "yyj_session"
@@ -125,10 +126,26 @@ func (a *App) handleActionHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Action string `json:"action"`
+		Token  string `json:"token"`
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 4096)
+	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求格式不对")
+		return
+	}
+	if req.Action == "save-upload-token" {
+		// 令牌只经本地回环请求体进来，立刻交给系统凭据库；不写日志、不进 State
+		if err := a.ensureIdle(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if strings.TrimSpace(req.Token) == "" {
+			writeError(w, http.StatusBadRequest, "请先粘贴上传令牌")
+			return
+		}
+		go a.uploadTokenJob(true, req.Token)
+		a.touch()
+		writeJSON(w, map[string]any{"ok": true, "state": a.snapshot()})
 		return
 	}
 	if err := a.handleAction(req.Action); err != nil {

@@ -89,7 +89,7 @@ function stagePayload(plat, buildDir) {
   const stage = path.join(buildDir, 'payload-' + plat);
   fs.mkdirSync(stage, { recursive: true });
 
-  for (const f of ['fetch.mjs', 'report.mjs', 'chart.mjs', 'poster.mjs']) {
+  for (const f of ['fetch.mjs', 'upload.mjs', 'report.mjs', 'chart.mjs', 'poster.mjs']) {
     fs.copyFileSync(path.join(ROOT, f), path.join(stage, f));
   }
   fs.writeFileSync(path.join(stage, 'VERSION'), opt.version + '\n');
@@ -197,11 +197,17 @@ ${mac ? `1. 解压后双击「${appName}」。本版本使用临时签名，未�
   data/player.json     玩家资料（昵称/roleid/原始响应）
   data/avatar.*        玩家头像
 
+【上传到谱面查看器（可选）】
+- 抓取完成后，完成页会显示「上传到谱面查看器」。
+- 先在浏览器登录 https://ub.thregren.world，打开「我的账号 → 外部工具上传 → 生成令牌」。
+- 把令牌粘贴到完成页保存，再点「上传到谱面查看器」；令牌存入系统凭据库，不写入导出文件。
+- 只有主动点击上传时，才会把 records.json、player.json 和头像发到 ub.thregren.world。
+
 【注意】
 - 抓取那几分钟不要动小程序：登录 token 只活十几分钟。
 - 抓取需要临时接管系统代理，结束或取消时会自动还原。
 - 根证书只用于 wahlap.net，装在当前用户信任区；不再使用时可在完成页撤销。
-- 程序不读取聊天记录，也不会上传任何数据。
+- 程序不读取聊天记录；除了你主动触发的上传，不会发送游戏数据。
 `;
 }
 

@@ -83,7 +83,9 @@
         </section>`;
       }
     } finally {
-      setTimeout(poll, document.hidden ? 1600 : 650);
+      // 后台任务跑着的时候勤一点刷进度；空闲时放慢，少占 CPU / 少写本地服务日志
+      const delay = document.hidden ? 2500 : (state?.busy ? 550 : 1400);
+      setTimeout(poll, delay);
     }
   }
 
@@ -102,19 +104,33 @@
       return;
     }
     if (actionPending) return;
+    const payload = { action };
+    if (action === 'save-upload-token') {
+      const field = $('#uploadToken', view);
+      const token = field ? field.value.trim() : '';
+      if (!token) {
+        toast('请先粘贴从谱面查看器生成的上传令牌', true);
+        return;
+      }
+      payload.token = token;
+    }
     actionPending = true;
     button.setAttribute('aria-disabled', 'true');
     try {
       const response = await fetch('/api/action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify(payload),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok || body.ok === false) {
         toast(body.error || '操作没有成功', true);
-      } else if (body.state) {
-        receiveState(body.state);
+      } else {
+        if (action === 'save-upload-token') {
+          const field = $('#uploadToken', view);
+          if (field) field.value = '';
+        }
+        if (body.state) receiveState(body.state);
       }
     } catch {
       toast('本地服务没有响应，请重新打开程序', true);
@@ -164,12 +180,12 @@
     const { env, stage, busy, phase, error, output } = s;
     switch (stage) {
       case 'capture': return JSON.stringify([stage, env.proxy.foreign, env.proxy.foreignText]);
-      case 'cert': return JSON.stringify([stage, busy, phase, busy && s.substage, env.cert]);
+      case 'cert': return JSON.stringify([stage, busy, phase, busy && s.substage, env.cert, s.upload]);
       case 'wechat':
-      case 'reopen': return JSON.stringify([stage, busy, env.wechat, env.proxy.foreign, env.proxy.foreignText]);
-      case 'done': return JSON.stringify([stage, busy, output, env.data]);
+      case 'reopen': return JSON.stringify([stage, busy, env.wechat, env.proxy.foreign, env.proxy.foreignText, s.upload]);
+      case 'done': return JSON.stringify([stage, busy, output, env.data, s.upload]);
       case 'error': return JSON.stringify([stage, busy, phase, error]);
-      default: return JSON.stringify([stage, busy, phase, env.checked, env.node, env.proxy.foreign]);
+      default: return JSON.stringify([stage, busy, phase, env.checked, env.node, env.proxy.foreign, s.upload]);
     }
   }
 
@@ -261,6 +277,7 @@
           ${button('check', checking ? '正在检查环境' : '检查本机环境', 'primary', { symbol: checking ? 'spinner' : 'arrow', disabled: checking || s.busy })}
         </div>
         ${fold('system-settings', '程序会改动哪些系统设置？', '等待小程序请求时，程序会临时使用系统代理，并在操作结束后尝试还原。根证书的信任会保留，可在完成页撤销。')}
+        ${uploadBox(s, '本地已有抓取过的数据时，可以直接上传，不需要重新抓取。')}
       </section>
       <aside class="context-pane" aria-labelledby="contents-title">
         <h2 id="contents-title">归档内容</h2>
@@ -290,6 +307,7 @@
         </div>
         ${fold('certificate-help', '证书说明与手动安装', `完成后可从「报告归档」撤销根证书信任。
           ${cert.manual ? `<div class="copy-box"><code>${esc(cert.manual)}</code><button class="button compact" type="button" data-copy="${esc(cert.manual)}">复制命令</button></div>` : '<p>当前没有可用的手动安装命令。</p>'}`)}
+        ${uploadBox(s, '只想把上次抓到的本机数据传到谱面查看器？不用安装证书，直接在下方上传即可。')}
       </section>
       <aside class="context-pane" aria-labelledby="cert-status-title">
         <h2 id="cert-status-title">证书状态</h2>
@@ -314,6 +332,7 @@
           ${button('start', '开始抓取', 'primary', { symbol: 'arrow', disabled: s.busy })}
           ${button('check', '重新检查', '', { disabled: s.busy })}
         </div>
+        ${uploadBox(s, '不想重新抓取？本机已有上次留下的数据时，可以直接上传到谱面查看器。')}
       </section>
       <aside class="context-pane" aria-labelledby="login-title">
         <h2 id="login-title">微信登录准备</h2>
@@ -435,6 +454,7 @@
           ${button('open-report', '打开透视报告', 'primary', { symbol: 'arrow' })}
           ${button('open-folder', '打开归档文件夹')}
         </div>
+        ${uploadBox(s)}
         ${fold('certificate-remove', '撤销根证书信任', `撤销后，已有记录和报告仍会保存在本机。
           <div class="disclosure-actions">${button('uninstall-cert', '撤销根证书信任', 'danger compact', { disabled: s.busy })}</div>`)}
       </section>
@@ -445,11 +465,65 @@
           ${[['游玩记录', stats.records], ['谱面数', stats.charts], ['游玩天数', stats.days]]
             .map(([label, value]) => `<div><dt>${label}</dt><dd>${value == null ? '—' : num(value)}</dd></div>`).join('')}
         </dl>
-        ${stats.ePlays ? `<p class="summary-note">E 判定 ${num(stats.ePlays)} 局另计</p>` : ''}
+        ${stats.ePlays ? `<p class="summary-note">E 级成绩（1–499,999 分） ${num(stats.ePlays)} 局另计</p>` : ''}
+        ${stats.zeroPlays ? `<p class="summary-note">0 分 / 未完成 ${num(stats.zeroPlays)} 局另计（不算 E 级）</p>` : ''}
         ${stats.first && stats.last ? `<p class="summary-note">${esc(stats.first)} 至 ${esc(stats.last)}</p>` : ''}
         <div class="context-actions">${button('again', '再次获取', 'on-dark', { symbol: 'arrow', disabled: s.busy })}</div>
       </aside>
     </div>`;
+  }
+
+  function uploadTokenForm(s) {
+    return `<div class="token-row">
+      <input type="password" id="uploadToken" name="uploadToken" placeholder="粘贴上传令牌" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="上传令牌" ${s.busy ? 'disabled' : ''}>
+      <button class="button" type="button" data-action="save-upload-token" ${s.busy ? 'disabled' : ''}>保存令牌</button>
+    </div>`;
+  }
+
+  function uploadBox(s, extraHint = '') {
+    const up = s.upload || {};
+    const phase = up.phase || '';
+    const hasData = !!up.hasData;
+    const statusClass = phase === 'error' ? ' error' : (phase === 'done' ? ' ok' : '');
+    const uploading = phase === 'uploading' || phase === 'saving';
+    let controls = '';
+    if (up.tokenInvalid) {
+      controls += `<div class="notice warning"><div>上传令牌已失效。请打开 <a href="https://ub.thregren.world" target="_blank" rel="noreferrer">ub.thregren.world</a> 并登录，在「我的账号 → 外部工具上传」重新生成令牌，再把新令牌粘贴到下面保存。</div></div>
+        ${uploadTokenForm(s)}
+        <div class="actions">${button('clear-upload-token', '清除旧令牌', '', { disabled: s.busy })}</div>`;
+    } else if (up.configured) {
+      if (hasData) {
+        controls += `<div class="actions">
+          ${button('upload', uploading ? (phase === 'saving' ? '正在处理令牌…' : '正在上传…') : '上传本地数据到谱面查看器', 'primary', { symbol: uploading ? 'spinner' : 'arrow', disabled: s.busy })}
+          ${button('clear-upload-token', '清除上传令牌', '', { disabled: s.busy })}
+        </div>`;
+      } else {
+        controls += `<div class="actions">
+          ${button('check', '重新检查本地数据', '', { symbol: s.busy ? 'spinner' : undefined, disabled: s.busy })}
+          ${button('clear-upload-token', '清除上传令牌', '', { disabled: s.busy })}
+        </div>
+        <p class="upload-hint">本机还没有可上传的 records.json。先完成一次抓取，或把已有数据目录放到这台电脑后点「重新检查」。</p>`;
+      }
+      controls += fold('replace-upload-token', '更换上传令牌', uploadTokenForm(s) + '<p class="upload-hint">在谱面查看器重新生成或撤销令牌后，旧令牌会失效，需要在这里更新。</p>');
+    } else {
+      controls += uploadTokenForm(s);
+      if (!hasData) {
+        controls += `<p class="upload-hint">保存令牌后，可以点「重新检查本地数据」确认已有快照；还没有数据时先完成一次抓取即可。</p>`;
+      }
+    }
+    const message = up.message ? `<p class="upload-status${statusClass}" role="status">${esc(up.message)}</p>` : '';
+    const files = hasData
+      ? `<p class="upload-hint">将上传本机已有的 ${up.hasPlayer ? '<code>records.json</code>、<code>player.json</code>' : '<code>records.json</code>'}${up.hasAvatar ? ' 和头像（必要时转成 PNG）' : ''}；缺失的文件自动跳过。</p>`
+      : '';
+    return `<section class="upload-box" aria-labelledby="upload-title">
+      <h2 id="upload-title">上传到谱面查看器</h2>
+      <p>把本机已有的游戏快照直接上传到 <a href="https://ub.thregren.world" target="_blank" rel="noreferrer">ub.thregren.world</a>，不需要重新抓取。原始文件会完整传到网站，服务端只保存支持的资料字段。上传前会先在本机检查文件格式与内容，不合格不会发送。</p>
+      ${extraHint ? `<p class="upload-hint">${extraHint}</p>` : ''}
+      <p class="upload-hint">还没有上传令牌？在浏览器登录 <a href="https://ub.thregren.world" target="_blank" rel="noreferrer">ub.thregren.world</a>，打开「我的账号 → 外部工具上传 → 生成令牌」，复制后粘贴到下面保存。令牌存入系统凭据库，90 天有效。</p>
+      ${files}
+      ${controls}
+      ${message}
+    </section>`;
   }
 
   function fileRow(file) {

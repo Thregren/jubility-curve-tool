@@ -23,7 +23,7 @@ import { findBrowser, hasQuickLook } from './lib/browser.mjs';
 import { emit as emitProgressEvent } from './lib/progress.mjs';
 import { extractProfile } from './lib/player.mjs';
 import { GRADE_ORDER, loadGradeIcons } from './lib/grade-icons.mjs';
-import { isEPlay, splitEPlays } from './lib/model.mjs';
+import { isEPlay, isZeroPlay, splitEPlays } from './lib/model.mjs';
 // 抓取核心（月份/列表/详情并发/补抓/scope）在 lib/crawl.mjs，缓存与日志在 lib/store.mjs。
 // 这里只留 api() 注入、运行编排和环境状态。
 import {
@@ -84,13 +84,14 @@ const COVER_CONCURRENCY = 6;                         // 曲绘站是 CDN，并�
 let LOG = null;                                      // createLogger() 建出来的运行日志
 
 function summarizeSnapshot(plays) {
-  const { records, ePlays } = splitEPlays(plays);
+  const { records, ePlays, zeroPlays } = splitEPlays(plays);
   const day = (r) => new Date(r.t * 1000 + 8 * 3600e3).toISOString().slice(0, 10);
   return {
     records,
     counts: {
       records: records.length,
       ePlays,
+      zeroPlays,
       charts: new Set(records.map((r) => r.sid + '_' + r.d)).size,
       days: new Set(records.map(day)).size,
       first: records.length ? day(records[0]) : null,
@@ -100,7 +101,7 @@ function summarizeSnapshot(plays) {
 }
 
 function snapshotCounts(meta) {
-  const raw = meta.ePlays == null ? store.readJson(RECORDS, null) : null;
+  const raw = (meta.ePlays == null || meta.zeroPlays == null) ? store.readJson(RECORDS, null) : null;
   return Array.isArray(raw) ? summarizeSnapshot(raw).counts : meta;
 }
 
@@ -254,7 +255,7 @@ async function detectUpstream() {
 function makeCA() {
   // 没有证书就现生成（纯 Node，不需要 openssl —— 换台 Windows 也能直接双击跑）
   if (!certsPresent(CERT_DIR)) {
-    console.log('  没有可用证书，先现生成一套 MITM 证书（纯 Node，不需要 openssl）');
+    console.log('  证书缺失或损坏，先补齐 MITM 证书（纯 Node，不需要 openssl）');
     ensureCertFiles(CERT_DIR, { force: false, log: (s) => console.log(s) });
   }
   if (!fs.existsSync(CA_FILE)) throw new Error('找不到证书文件 ' + CA_FILE);
@@ -281,14 +282,12 @@ function ensureRootCA(skip) {
 let session = null;
 let proxy = null;
 let sysproxy = null;
-let restoredOnce = false;
 let activeOpts = { proxyMode: '', mitmPort: 0, pacPort: 0, services: [], allServices: false };
 
 // ---- 热加载：一次起 MITM，全程复用；token 过期直接换，不重启抓取 ----
 let proxyStarted = false;
 let pendingToken = null;            // 最近一次抓到的 token
 let pendingAt = 0;                  // 抓到的时间（ms）
-let tokenWaiters = [];              // 正在等下一个 token 的 promise 回调
 const badTokens = new Set();        // 已经 401 过的 token，别再拿来热加载
 const TOKEN_STORE = path.join(STATE_DIR, 'token-store.json');
 
@@ -301,14 +300,14 @@ const expireEvery = makeThrottle(10 * 1000);    // 「token 过期」/「热加�
 let tokenCycles = 0;                            // 本轮运行第几次截 token
 
 function saveTokenStore(token, roleid) {
+  if (!token) return;
   try {
-    let st = { history: [] };
-    try { st = JSON.parse(fs.readFileSync(TOKEN_STORE, 'utf8')); } catch {}
+    let st = store.readJson(TOKEN_STORE, null);
+    if (!st || typeof st !== 'object') st = { history: [] };
     const rec = { token, at: new Date().toISOString(), roleid: roleid || null };
     st.latest = rec;
-    st.history = [rec, ...(st.history || [])].slice(0, 50);
-    fs.mkdirSync(path.dirname(TOKEN_STORE), { recursive: true });
-    fs.writeFileSync(TOKEN_STORE, JSON.stringify(st, null, 1));
+    st.history = [rec, ...(Array.isArray(st.history) ? st.history : [])].slice(0, 50);
+    store.atomicWriteJson(TOKEN_STORE, st, 1);
   } catch {}
 }
 
@@ -337,11 +336,17 @@ async function ensureProxy() {
     pendingToken = t; pendingAt = Date.now();
     saveTokenStore(t, ROLEID);
     if (!session) session = { token: t };
-    const ws = tokenWaiters.splice(0);
-    ws.forEach((fn) => { try { fn(t); } catch {} });
   });
   proxy.on('roleid', (r) => {
-    if (!ROLEID) { ROLEID = r; console.log('  已从抓包里取到 roleid', r); emit('roleid', { roleid: r }); }
+    if (!ROLEID) {
+      ROLEID = r;
+      if (pendingToken) saveTokenStore(pendingToken, ROLEID);
+      console.log('  已从抓包里取到 roleid', r); emit('roleid', { roleid: r });
+    }
+  });
+  proxy.on('mitm-error', (ev) => {
+    const msg = ev && ev.error && ev.error.message ? ev.error.message : String((ev && ev.error) || ev);
+    console.log('  !! ' + ((ev && ev.host) || '目标域名') + ' 的 MITM 证书不可用（' + msg + '），该连接已直通');
   });
   proxy.on('connect', (h) => { if (h.includes('wahlap')) { console.log('  连接', h); emit('connect', { host: h }); } });
   if (!proxy.loadCert(HOST)) console.log('  !! 证书没加载：' + CERT_DIR);
@@ -369,10 +374,10 @@ async function takeOverSystemProxy() {
   emit('proxy', { phase: 'on', mode: activeOpts.proxyMode || 'pac', targets: sysproxy.targets || [] });
 }
 
-// 只用还原一次，避免截到 token 后已还原、最后又写回残留值
+// 还原成功后 sysproxy 置空（幂等）；失败时保留它，退出钩子/后续清理还能再试，
+// 快照文件也会留在磁盘上，下一次启动的 --restore 仍可恢复。
 function releaseSystemProxy(quiet) {
-  if (!sysproxy || restoredOnce) return;
-  restoredOnce = true;
+  if (!sysproxy) return;
   const cur = sysproxy;
   sysproxy = null;
   try {
@@ -380,13 +385,17 @@ function releaseSystemProxy(quiet) {
     if (!quiet) console.log('  已还原系统代理设置');
     emit('proxy', { phase: 'off' });
   } catch (e) {
+    sysproxy = cur;
     console.error('  !! ' + e.message);
     console.error('  !! 之后可以跑：node fetch.mjs --restore');
   }
 }
 
 function cleanup() {
-  try { if (proxy) proxy.stop(); } catch {}
+  const p = proxy;
+  proxy = null;
+  proxyStarted = false;
+  try { if (p) p.stop(); } catch {}
   try { releaseSystemProxy(true); } catch {}
 }
 process.on('exit', cleanup);
@@ -480,7 +489,7 @@ async function doctor(opts) {
   try {
     const m = snapshotCounts(JSON.parse(fs.readFileSync(META, 'utf8')));
     console.log('  数据快照：' + m.records + ' 条 / ' + m.charts + ' 谱面 / ' + m.days + ' 个游玩日'
-      + (m.ePlays == null ? '' : ' · E ' + m.ePlays + ' 局另计')
+      + (m.ePlays == null ? '' : ' · E ' + m.ePlays + ' 局 / 0 分 ' + (m.zeroPlays ?? 0) + ' 局另计')
       + (m.first && m.last ? '（' + m.first + ' ~ ' + m.last + '）' : ''));
   } catch {
     console.log('  数据快照：还没有 data/fetch-meta.json');
@@ -638,7 +647,7 @@ async function statusJson() {
     const m = JSON.parse(fs.readFileSync(META, 'utf8'));
     const stats = snapshotCounts(m);
     out.data = {
-      records: stats.records, ePlays: stats.ePlays, charts: stats.charts, days: stats.days,
+      records: stats.records, ePlays: stats.ePlays, zeroPlays: stats.zeroPlays ?? 0, charts: stats.charts, days: stats.days,
       first: stats.first, last: stats.last,
       fetchedAt: m.fetchedAt || '', detailFailed: m.detailFailed ?? null,
     };
@@ -710,7 +719,7 @@ function proxyOverride() {
   return { active: false, text: '', kind: '' };
 }
 
-// 起一次 MITM 等新 token；截到就停代理并还原系统设置，返回 token
+// 起一次 MITM 等新 token；MITM 与系统代理保持开启（token 过期可热加载），返回 token
 async function waitToken(seconds) {
   tokenAttempts++;
   emit('login', { phase: 'attempt', attempt: tokenAttempts });
@@ -792,27 +801,43 @@ async function waitToken(seconds) {
   return session.token;
 }
 
+// 并发详情请求同时遇到 401 时，只能有一个恢复流程在跑：其余调用方等同一个 Promise。
+// 旧版每个 worker 各跑一遍 recoverToken()/waitToken()：50 个并发就会把「第 N 轮等待登录态」
+// 和「本轮第 N 次截到登录态」刷几十遍，还会互相把对方刚拿到的新 token 写进 badTokens。
+let recoveryPromise = null;
 async function recoverToken() {
-  emit('token', { phase: 'expired', count: expired });
-  if (session && session.token) badTokens.add(session.token);
-  session = null;
-  // 2) 热加载：MITM 一直活着，新 token 可能是刚才小程序自己刷的，也可能是 token-store 里的
-  const cached = freshToken();
-  if (cached) {
-    session = { token: cached };
-    if (expireEvery('reload')) {
-      console.log('!! token 过期 → 热加载新 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），抓取继续，不重启');
+  if (recoveryPromise) return recoveryPromise;
+  recoveryPromise = (async () => {
+    emit('token', { phase: 'expired', count: expired });
+    if (session && session.token) badTokens.add(session.token);
+    session = null;
+    // 2) 热加载：MITM 一直活着，新 token 可能是刚才小程序自己刷的，也可能是 token-store 里的
+    const cached = freshToken();
+    if (cached) {
+      session = { token: cached };
+      if (expireEvery('reload')) {
+        console.log('!! token 过期 → 热加载新 token（' + Math.round((Date.now() - pendingAt) / 1000) + ' 秒前抓到的），抓取继续，不重启');
+      }
+      return;
     }
-    return;
-  }
-  if (expireEvery('expired')) {
-    console.log('!! token 过期（本轮第 ' + expired + ' 次），等小程序刷新（MITM / 系统代理保持不动，不重新截包）');
-  }
-  const perTry = (activeOpts && activeOpts.waitSeconds) || 300;
-  for (let i = 0; i < 5; i++) {
-    try { await waitToken(perTry); return; } catch (e) { console.log('  这次没等到（' + e.message + '），继续等'); }
-  }
-  throw new Error('一直没等到 token');
+    if (expireEvery('expired')) {
+      console.log('!! token 过期（本轮第 ' + expired + ' 次），等小程序刷新（MITM / 系统代理保持不动，不重新截包）');
+    }
+    const perTry = (activeOpts && activeOpts.waitSeconds) || 300;
+    for (let i = 0; i < 5; i++) {
+      try { await waitToken(perTry); return; } catch (e) { console.log('  这次没等到（' + e.message + '），继续等'); }
+    }
+    throw new Error('一直没等到 token');
+  })().finally(() => { recoveryPromise = null; });
+  return recoveryPromise;
+}
+
+// 请求是用 usedToken 签发的。如果别的 worker 已经把 session 换成新 token，就不要再触发一次
+// 恢复：旧请求的 401 晚到不能把新 token 拉黑。正在恢复时直接等同一次恢复结果。
+async function afterAuthFailure(usedToken) {
+  if (recoveryPromise) { await recoveryPromise; return; }
+  if (usedToken && session && session.token && session.token !== usedToken) return;
+  await recoverToken();
 }
 
 function sign(nonce) {
@@ -836,9 +861,13 @@ function post(body) {
     }, (res) => {
       const ch = [];
       res.on('data', (c) => ch.push(c));
+      res.on('error', reject);
+      res.on('close', () => { if (!res.complete) reject(new Error('RESPONSE_ABORTED')); });
       res.on('end', () => {
         let b = Buffer.concat(ch);
-        if (res.headers['content-encoding'] === 'gzip') b = zlib.gunzipSync(b);
+        try {
+          if (String(res.headers['content-encoding'] || '').toLowerCase().includes('gzip')) b = zlib.gunzipSync(b);
+        } catch (e) { reject(e); return; }
         resolve({ status: res.statusCode, text: b.toString('utf8') });
       });
     });
@@ -865,16 +894,17 @@ const sampleDump = makeSampleDumper({ dir: STATE_DIR, log: (s) => console.log(s)
 async function api(action, extra = {}, tries = 4) {
   for (let i = 0; i < tries; i++) {
     if (!session) await recoverToken();
+    const usedToken = session ? session.token : '';
     let r;
     const base = { action, project: 'jubeat_release' };
     if (ROLEID) base.roleid = ROLEID;
     try { r = await post(Object.assign(base, extra)); }
     catch { await sleep(600); continue; }
-    if (r.status === 401) { expired++; await recoverToken(); continue; }
+    if (r.status === 401) { expired++; await afterAuthFailure(usedToken); continue; }
     if (r.status !== 200) { await sleep(400); continue; }
     let j;
     try { j = JSON.parse(r.text); } catch { await sleep(300); continue; }
-    if (j.ok === false && /token/i.test(String(j.message || ''))) { expired++; await recoverToken(); continue; }
+    if (j.ok === false && /token/i.test(String(j.message || ''))) { expired++; await afterAuthFailure(usedToken); continue; }
     return j;
   }
   throw new Error(action + ' 连续失败');
@@ -950,13 +980,22 @@ async function downloadAvatar(url) {
   if (!data || data.length < 32) throw new Error('头像内容为空');
   const ext = avatarExt(data, type);
   if (!ext) throw new Error('头像格式不认识（content-type: ' + (type || '?') + '）');
+  const name = 'avatar' + ext;
+  const dest = path.join(STATE_DIR, name);
+  const tmp = dest + '.' + process.pid + '.' + Date.now().toString(36) + '.tmp';
+  try {
+    fs.writeFileSync(tmp, data, { mode: 0o644 });
+    fs.renameSync(tmp, dest);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch {}
+    throw e;
+  }
+  // 新头像已经落盘再清旧扩展名，避免写失败时把旧头像也删掉
   for (const f of fs.readdirSync(STATE_DIR)) {
-    if (/^avatar\.(png|jpe?g|webp|gif)$/i.test(f)) {
+    if (f !== name && /^avatar\.(png|jpe?g|webp|gif)$/i.test(f)) {
       try { fs.unlinkSync(path.join(STATE_DIR, f)); } catch {}
     }
   }
-  const name = 'avatar' + ext;
-  fs.writeFileSync(path.join(STATE_DIR, name), data, { mode: 0o644 });
   return { file: name, bytes: data.length };
 }
 
@@ -1082,7 +1121,7 @@ async function fetchPlayer() {
       extras,              // { rankRole: {at,ok,data}, musicMap: {at,ok,data} }
     };
     if (normalized) payload.normalized = normalized;
-    fs.writeFileSync(PLAYER, JSON.stringify(payload, null, 1));
+    store.atomicWriteJson(PLAYER, payload, 1);
 
     const ps = PLAYER_STATS;
     console.log('  玩家：' + name + (avatarFile ? '（含头像）' : '') +
@@ -1114,22 +1153,28 @@ async function fetchPlayer() {
       ratingName: '', rankRole: null, rankSize: null,
     };
     try {
-      fs.writeFileSync(PLAYER, JSON.stringify({
-        at: new Date().toISOString(),
-        roleid: ROLEID || null,
-        name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家',
-        avatarUrl: '',
-        avatarFile: '',
-        fetchedAt: new Date().toISOString(),
-        rating: null,
-        songNum: null,
-        lv: null,
-        ratingName: '',
-        nickName: '',
-        raw: null,
-        extras: {},
-        error: e.message,
-      }, null, 1));
+      // 同一账号已经有上一轮玩家资料时，不要用占位内容覆盖（单个可选接口抖动不该让报告丢昵称）；
+      // 换了账号（roleid 不同）则仍写占位，避免把旧账号资料带给新账号的报告。
+      const prev = store.readJson(PLAYER, null);
+      const sameAccount = !prev || !prev.roleid || !ROLEID || String(prev.roleid) === String(ROLEID);
+      if (!prev || !sameAccount) {
+        store.atomicWriteJson(PLAYER, {
+          at: new Date().toISOString(),
+          roleid: ROLEID || null,
+          name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家',
+          avatarUrl: '',
+          avatarFile: '',
+          fetchedAt: new Date().toISOString(),
+          rating: null,
+          songNum: null,
+          lv: null,
+          ratingName: '',
+          nickName: '',
+          raw: null,
+          extras: {},
+          error: e.message,
+        }, 1);
+      }
     } catch {}
   }
   PLAYER_PROFILE = { name: ROLEID ? '玩家 ' + ROLEID : '音游街玩家', avatarFile: '' };
@@ -1368,7 +1413,7 @@ async function saveUnlockMap(opts) {
 }
 
 // ---------- --library：一次性把曲库补全到 data/songs-meta.auto.json ----------
-// 默认关闭（要打几十次请求）。只读不改 data/songs-meta.json：产物是 songs-meta.auto.json，
+// 默认开启，--no-library 可关（要打几十次请求）。只读不改 data/songs-meta.json：产物是 songs-meta.auto.json，
 // fetch 之后会拿它**补 songs-meta 缺的曲目**（只补空，不覆盖已有条目）。
 // 口径按主控给的：filter_cfg 的 version_list 分组（filterType=2 + version），music_info 按 diff×page 翻页。
 function genOfSid(sid) {
@@ -1397,6 +1442,7 @@ async function fetchLibrary() {
   const pageSize = 10;      // 实测小程序就是 10；50 会被服务端回「走丢了」
   const maxPages = 30;
   const groups = versions.length ? versions.map((v) => ({ version: v.id, gen: v.name })) : [{ version: null, gen: '' }];
+  let aborted = false;
   outer:
   for (const g of groups) {
     for (const diff of [1, 2, 3]) {
@@ -1405,10 +1451,10 @@ async function fetchLibrary() {
         const payload = { isHard: 0, isCol: 0, diff, page, page_size: pageSize, filterType: g.version != null ? 2 : 0 };
         if (g.version != null) payload.version = g.version;
         let j;
-        try { j = await api('music_info', payload, 2); } catch (e) { out.error = (e && e.message) || String(e); break outer; }
+        try { j = await api('music_info', payload, 2); } catch (e) { out.error = (e && e.message) || String(e); aborted = true; break outer; }
         out.requests++;
         await sleep(150);        // 曲库也走限速节奏，别把服务端打急
-        if (!j || j.ok === false) { if (!out.error) out.error = String((j && j.message) || 'music_info 返回失败'); break outer; }
+        if (!j || j.ok === false) { if (!out.error) out.error = String((j && j.message) || 'music_info 返回失败'); aborted = true; break outer; }
         const d = j.data || {};
         const list = Array.isArray(d.list) ? d.list : [];
         for (const it of list) {
@@ -1443,14 +1489,18 @@ async function fetchLibrary() {
     v.diffs.sort();
   }
   out.songs = Object.keys(items).length;
-  out.ok = out.songs > 0;
+  out.ok = !aborted && out.songs > 0;
   try {
-    store.atomicWriteJson(AUTO_META, {
-      at: out.at, source: 'api:music_info', versions, count: out.songs, requests: out.requests, items,
-    }, 1);
-    console.log('  曲库已写入 ' + rel(AUTO_META) + '：' + out.songs + ' 首 / ' + out.requests + ' 次请求' +
-      (out.error ? '（中途出错：' + out.error + '）' : ''));
-    emit('cache', { msg: 'library ' + out.songs + ' 首 → ' + rel(AUTO_META) });
+    if (aborted) {
+      // 中途失败只拿到部分版本/难度：不能拿残缺结果覆盖上一份完整曲库
+      console.log('  !! 曲库补全中途出错（' + (out.error || '未知错误') + '），保留已有曲库文件不覆盖');
+    } else {
+      store.atomicWriteJson(AUTO_META, {
+        at: out.at, source: 'api:music_info', versions, count: out.songs, requests: out.requests, items,
+      }, 1);
+      console.log('  曲库已写入 ' + rel(AUTO_META) + '：' + out.songs + ' 首 / ' + out.requests + ' 次请求');
+      emit('cache', { msg: 'library ' + out.songs + ' 首 → ' + rel(AUTO_META) });
+    }
   } catch (e) {
     out.error = 'songs-meta.auto.json 写入失败：' + e.message;
     console.log('  !! ' + out.error);
@@ -1559,22 +1609,32 @@ async function runCovers({ recs, meta, opts }) {
   }
 }
 
-// 同一时刻只允许一个实例：两个实例会抢 8899 和 PAC 端口，抓出来的东西互相踩
+// 同一时刻只允许一个实例：两个实例会抢 8899 和 PAC 端口，抓出来的东西互相踩。
+// 用 O_EXCL 原子建锁，避免「两边都看到没有锁、一起写进去」；残留锁（进程已死）才清理。
 function takeLock() {
   const lock = path.join(STATE_DIR, '.fetching');
-  if (fs.existsSync(lock)) {
-    const pid = Number(fs.readFileSync(lock, 'utf8').trim());
-    let alive = false;
-    if (pid && pid !== process.pid) {
-      try { process.kill(pid, 0); alive = true; } catch {}
-    }
-    if (alive) throw new Error('上一轮还在跑（PID ' + pid + '），等它结束再试。');
-  }
-  fs.writeFileSync(lock, String(process.pid));
-  const drop = () => {
-    try { if (fs.readFileSync(lock, 'utf8').trim() === String(process.pid)) fs.unlinkSync(lock); } catch {}
+  fs.mkdirSync(STATE_DIR, { recursive: true });
+  const readPid = () => { try { return Number(fs.readFileSync(lock, 'utf8').trim()) || 0; } catch { return 0; } };
+  const alive = (pid) => {
+    if (!pid || pid === process.pid) return false;
+    try { process.kill(pid, 0); return true; } catch (e) { return !!(e && e.code === 'EPERM'); }
   };
-  process.on('exit', drop);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const fd = fs.openSync(lock, 'wx');
+      try { fs.writeSync(fd, String(process.pid)); } finally { fs.closeSync(fd); }
+      process.on('exit', () => {
+        try { if (fs.readFileSync(lock, 'utf8').trim() === String(process.pid)) fs.unlinkSync(lock); } catch {}
+      });
+      return;
+    } catch (e) {
+      if (!e || e.code !== 'EEXIST') throw e;
+      const pid = readPid();
+      if (alive(pid)) throw new Error('上一轮还在跑（PID ' + pid + '），等它结束再试。');
+      try { fs.unlinkSync(lock); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    }
+  }
+  throw new Error('抢抓取锁失败：' + lock + ' 一直被占用');
 }
 
 // 旧记录补档：老快照里没有 segments/timing/exJud 的局，从 data/raw 的详情归档里补齐。
@@ -1792,11 +1852,13 @@ async function main() {
     onProgress: (p) => { if (!p.done) emit('repair', { round: p.round, remaining: p.remaining }); },
   });
   try { store.saveDetails(CACHE_DIR, cacheMap); } catch { /* 缓存写不进去不影响主流程 */ }
-  const bad = detailed.filter((r) => r.err && !isEPlay(r));
+  const bad = detailed.filter((r) => r.err && !isEPlay(r) && !isZeroPlay(r));
   console.log('详情失败', bad.length, '过期次数', expired);
 
   // rating 直接用服务端算好的值（musicDetail.song_score.rating），不在本地复算
-  const recs = detailed.filter((r) => r.rating != null || isEPlay(r)).map((r) => {
+  // 0 分记录（未完成/秒退）和 E 级一样都是真实快照的一部分，要保留进 records.json，
+  // 但之后 splitEPlays 会把 0 分单独计 zeroPlays，不算成 E 局、也不参与统计。
+  const recs = detailed.filter((r) => r.rating != null || isEPlay(r) || isZeroPlay(r)).map((r) => {
     const sid = String(r.songId);
     // 两个 scope：playTime → 历史口径（画曲线）；今天 → 当前口径（best60 / 对账）
     const sc = scopeAt(sid, r.playTime, r.diff);
@@ -1837,7 +1899,7 @@ async function main() {
   // ---- 增量合并（需求 8）：旧快照一条不丢、本轮覆盖、按 t 排序，原子写 ----
   const prev = store.readJson(RECORDS, []);
   const completeE = new Set((Array.isArray(prev) ? prev : [])
-    .filter((r) => r && r.rating != null && isEPlay(r)).map(store.recordKey));
+    .filter((r) => r && r.rating != null && (isEPlay(r) || isZeroPlay(r))).map(store.recordKey));
   // 列表就能确认 E 成绩。详情抓取失败时保留旧快照已有的完整记录。
   const mergedOut = store.mergeRecords(prev, recs.filter((r) => r.rating != null || !completeE.has(store.recordKey(r))));
   const all = mergedOut.records;
@@ -1914,7 +1976,7 @@ async function main() {
     durationMs: Date.now() - startedAt,
   }, 1);
   cleanup();
-  console.log('已写入', RECORDS, '· 计入统计 ' + counts.records + ' 局 · E ' + counts.ePlays + ' 局（单独计数）· 详情失败 ' + bad.length);
+  console.log('已写入', RECORDS, '· 计入统计 ' + counts.records + ' 局 · E ' + counts.ePlays + ' 局 · 0 分 ' + counts.zeroPlays + ' 局（单独计数）· 详情失败 ' + bad.length);
   if (bad.length) console.log('详情失败的记录已跳过，可再跑一次补齐');
   emit('done', {
     ...counts,

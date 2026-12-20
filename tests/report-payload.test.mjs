@@ -62,7 +62,8 @@ test('记录行是 19 元组：0-17 逐位正确，[8]=当前榜池、[18]=当�
   assert.equal(base.recs.length, rows.length);
   assert.equal(raw.length, 1145);
   assert.equal(rows.length, 981);
-  assert.equal(base.meta.ePlays, 164);
+  assert.equal(base.meta.ePlays, 5, '本地快照里正分的 E 级记录 5 条');
+  assert.equal(base.meta.zeroPlays, 159, 'score=0 的 159 条单独计为 0 分局，不算 E 级');
   for (const rec of base.recs) assert.equal(rec.length, 19);
 
   // 语义重算一遍：下标含义写死在测试里，谁挪了位置这里就红
