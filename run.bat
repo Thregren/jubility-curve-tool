@@ -3,26 +3,10 @@ chcp 65001 >nul
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 echo ==========================================
-echo   音游街 jubility 曲线 + 游玩透视
+echo   音游街数据抓取
 echo   Windows 版
 echo ==========================================
 echo.
-
-set "NO_OPEN=0"
-set "CHART_ONLY=0"
-set "REPORT_ONLY=0"
-set "FETCH_ONLY=0"
-set "FETCH_ARGS="
-:parse
-if "%~1"=="" goto parsed
-if /i "%~1"=="--no-open" (set "NO_OPEN=1") & shift & goto parse
-if /i "%~1"=="--chart-only" (set "CHART_ONLY=1") & shift & goto parse
-if /i "%~1"=="--report-only" (set "REPORT_ONLY=1") & shift & goto parse
-if /i "%~1"=="--fetch-only" (set "FETCH_ONLY=1") & shift & goto parse
-set "FETCH_ARGS=%FETCH_ARGS% %~1"
-shift
-goto parse
-:parsed
 
 rem ---- 找 Node：先看目录里自带的 runtime\，再找系统里的 ----
 set "ARCH=%PROCESSOR_ARCHITECTURE%"
@@ -44,54 +28,9 @@ echo   使用 Node: %NODE_EXE%  ^(%NODE_SRC%^)
 echo.
 
 if not exist fetch.mjs goto NOFILES
-if not exist chart.mjs goto NOFILES
-if not exist report.mjs goto NOFILES
-
-if "%CHART_ONLY%%REPORT_ONLY%"=="00" (
-  echo [1/4] 抓数据
-  echo   接下来请在微信里打开「音游街 - 音乐魔方」，点开任意曲目详情。
-  echo   截到登录态后这里会提示「已截到登录态」并开始抓取（约 1-3 分钟）。
-  echo   抓取期间请不要关闭这个窗口。
-  echo.
-  call "%NODE_EXE%" fetch.mjs%FETCH_ARGS%
-  if errorlevel 1 goto FETCHFAIL
-  echo.
-)
-if "%FETCH_ONLY%"=="1" goto DONE
-
-echo [2/4] 计算并出图...
-echo.
-call "%NODE_EXE%" chart.mjs
-if errorlevel 1 goto CHARTFAIL
-
-if "%CHART_ONLY%"=="0" (
-  echo.
-  echo [3/4] 生成手机长图...
-  call "%NODE_EXE%" poster.mjs
-  echo.
-  echo [4/4] 生成游玩 ^& jubility 透视板...
-  echo.
-  call "%NODE_EXE%" report.mjs --no-open
-  if errorlevel 1 goto REPORTFAIL
-)
-
-:DONE
-echo.
-echo ------------------------------------------
-echo   产物
-echo ------------------------------------------
-if exist out\report.html echo   透视板：out\report.html（浏览器打开，可交互）
-if exist out\jubility-curve.png echo   看板图：out\jubility-curve.png（+ out\jubility-curve.svg）
-if exist out\mobile-poster.png echo   手机长图：out\mobile-poster.png
-if exist out\pivot echo   数据表：out\pivot\*.csv（Excel 直接开）
-echo.
-if "%NO_OPEN%"=="0" (
-  if exist out\report.html (
-    start "" "out\report.html"
-  ) else if exist out\jubility-curve.png (
-    start "" "out\jubility-curve.png"
-  )
-)
+setlocal DisableDelayedExpansion
+"%NODE_EXE%" fetch.mjs %*
+if errorlevel 1 goto FETCHFAIL
 pause
 exit /b 0
 
@@ -128,25 +67,13 @@ pause
 exit /b 1
 
 :NOFILES
-echo [错误] 当前目录缺 fetch.mjs / chart.mjs / report.mjs，确认是在项目目录里运行的。
+echo [错误] 当前目录缺 fetch.mjs，确认是在项目目录里运行的。
 pause
 exit /b 1
 
 :FETCHFAIL
 echo.
-echo [错误] 抓取失败，看上面的报错。data\records.json 没被改动。
+echo [错误] 抓取失败，看上面的报错。
 echo        如果系统代理没还原，跑一次：run.bat --restore
-pause
-exit /b 1
-
-:CHARTFAIL
-echo.
-echo [错误] 出图失败，看上面的报错信息。
-pause
-exit /b 1
-
-:REPORTFAIL
-echo.
-echo [错误] 透视板生成失败，看上面的报错信息。
 pause
 exit /b 1

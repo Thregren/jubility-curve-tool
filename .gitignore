@@ -25,3 +25,7 @@
 
 # 本地随手构建的桌面版可执行文件
 /desktop/yyjdesktop
+third_party/yyb/
+
+# 本机扫码服务、会话和调试缓存
+/yyb-runtime/

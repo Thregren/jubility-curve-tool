@@ -40,7 +40,7 @@ func openPath(p string) bool {
 	return exec.Command("/usr/bin/open", p).Run() == nil
 }
 
-func openAppWindow(raw, profile string) bool {
+func openAppWindow(raw, profile string) (*exec.Cmd, bool) {
 	_ = os.MkdirAll(profile, 0o755)
 	candidates := []string{
 		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -59,17 +59,20 @@ func openAppWindow(raw, profile string) bool {
 			"--user-data-dir="+profile,
 			"--no-first-run",
 			"--no-default-browser-check",
+			"--disable-background-mode",
+			"--disable-sync",
 			"--window-size=1000,560",
 			"--disable-features=Translate,MediaRouter",
 		)
 		cmd.Stdout = nil
 		cmd.Stderr = nil
+		// 单独进程组：窗口关闭/退出时可以可靠地连同浏览器子进程一起结束，不误伤系统里其它 Chrome
+		configureProc(cmd)
 		if err := cmd.Start(); err == nil {
-			go func() { _ = cmd.Wait() }()
-			return true
+			return cmd, true
 		}
 	}
-	return false
+	return nil, false
 }
 
 // 启动阶段的致命错误：用系统弹窗提示，双击 .app 时也看得见。

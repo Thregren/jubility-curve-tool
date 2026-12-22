@@ -49,6 +49,9 @@ jobs:
       - name: 下载 Windows 内嵌运行时
         run: node scripts/fetch-runtime.mjs --plat win32-x64 --ver "$NODE_RUNTIME_VER"
 
+      - name: 校验并准备扫码组件
+        run: bash .github/scripts/prepare-yyb.sh win32-x64
+
       - name: 构建桌面版（单文件 exe + zip）
         run: node desktop/build.mjs --plat win32-x64 --out dist
 
@@ -89,6 +92,9 @@ jobs:
       - name: 下载 macOS 内嵌运行时（${{ matrix.plat }}）
         run: node scripts/fetch-runtime.mjs --plat "${{ matrix.plat }}" --ver "$NODE_RUNTIME_VER"
 
+      - name: 校验并准备扫码组件
+        run: bash .github/scripts/prepare-yyb.sh "${{ matrix.plat }}"
+
       - name: 构建（${{ matrix.plat }}）
         run: node desktop/build.mjs --plat "${{ matrix.plat }}" --out dist
 
@@ -105,6 +111,10 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/yyj-builds
@@ -115,8 +125,7 @@ jobs:
         run: |
           staging="$RUNNER_TEMP/yyj-release"
           mkdir -p "$staging"
-          for suffix in macos-arm64.zip macos-x64.zip windows-x64.exe windows-x64.zip windows-x64-cli.zip; do
-            filename="yyj-$TAG-$suffix"
+          for filename in yyj-{,qr-}"$TAG"-{macos-arm64.zip,macos-x64.zip,windows-x64.exe,windows-x64.zip} "yyj-$TAG-windows-x64-cli.zip"; do
             matches=()
             while IFS= read -r -d '' file; do
               matches+=("$file")
@@ -138,6 +147,9 @@ jobs:
           if gh release view "$TAG" -R "$R" >/dev/null 2>&1; then
             gh release upload "$TAG" -R "$R" ./* --clobber
           else
-            gh release create "$TAG" -R "$R" --verify-tag --title "$TAG" --generate-notes ./*
+            notes=(--generate-notes)
+            file="$GITHUB_WORKSPACE/.github/releases/$TAG.md"
+            if [[ -f "$file" ]]; then notes=(--notes-file "$file"); fi
+            gh release create "$TAG" -R "$R" --verify-tag --title "$TAG" "${notes[@]}" ./*
           fi
           gh release view "$TAG" -R "$R" --json assets --jq '.assets[] | "\(.name) \(.size)"'

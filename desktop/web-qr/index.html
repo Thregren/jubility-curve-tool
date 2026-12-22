@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>音游街扫码抓取</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body class="qr-mode">
+<header class="toolbar">
+  <div class="frame toolbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <strong>音游街扫码抓取</strong>
+    </div>
+    <div class="toolbar-tools">
+      <span class="connection"><span class="connection-dot" id="connectionDot"></span><span id="connectionText" role="status">正在连接</span></span>
+      <button class="button compact" type="button" id="logToggle" aria-expanded="false" aria-controls="logPanel">
+        <span class="terminal-icon" aria-hidden="true">›_</span>
+        运行日志 <span class="log-count" id="logCount" hidden></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="frame workspace">
+  <div id="view">
+    <section class="surface loading">
+      <span class="spinner" aria-hidden="true"></span>
+      <h1>正在准备扫码服务</h1>
+      <p>第一次启动本地组件需要几秒钟。</p>
+    </section>
+  </div>
+  <footer class="workspace-footer">
+    <div class="build-info"><span id="platformText" hidden></span><span id="versionText" hidden></span></div>
+    <button class="button quiet compact" type="button" data-action="quit">退出程序</button>
+  </footer>
+</main>
+
+<section class="log-panel" id="logPanel" hidden aria-labelledby="logTitle">
+  <header>
+    <h2 id="logTitle" tabindex="-1">运行日志</h2>
+    <div class="log-tools">
+      <button class="button compact log-button" type="button" id="copyLogs">复制日志</button>
+      <button class="button compact log-button" type="button" id="closeLogs">收起</button>
+    </div>
+  </header>
+  <div class="log-body" id="logBody" tabindex="0" role="region" aria-label="日志内容"></div>
+</section>
+
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

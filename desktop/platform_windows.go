@@ -44,7 +44,7 @@ func openPath(p string) bool {
 	return exec.Command("cmd", "/c", "start", "", p).Run() == nil
 }
 
-func openAppWindow(raw, profile string) bool {
+func openAppWindow(raw, profile string) (*exec.Cmd, bool) {
 	_ = os.MkdirAll(profile, 0o755)
 	var candidates []string
 	if v := os.Getenv("ProgramFiles(x86)"); v != "" {
@@ -76,16 +76,17 @@ func openAppWindow(raw, profile string) bool {
 			"--user-data-dir="+profile,
 			"--no-first-run",
 			"--no-default-browser-check",
+			"--disable-background-mode",
+			"--disable-sync",
 			"--window-size=1000,560",
 			"--disable-features=Translate,MediaRouter",
 		)
 		configureProc(cmd)
 		if err := cmd.Start(); err == nil {
-			go func() { _ = cmd.Wait() }()
-			return true
+			return cmd, true
 		}
 	}
-	return false
+	return nil, false
 }
 
 var (

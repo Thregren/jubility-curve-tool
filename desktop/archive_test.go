@@ -22,30 +22,55 @@ func TestReserveArchiveDir(t *testing.T) {
 	}
 }
 
-func TestCollectOutputFilesCountsCSVOnly(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, "pivot"), 0o755); err != nil {
+func TestArchiveBundle(t *testing.T) {
+	root := t.TempDir()
+	app := &App{stateDir: root, outputRoot: root}
+	if _, err := app.archiveOutput(time.Now(), "123", nil); err == nil {
+		t.Fatal("missing bundle accepted")
+	}
+	file := app.bundlePathFor("123")
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"report.html", "plays.csv"} {   // SUMMARY.md 已不再生成（v1.2：只出 8 个 CSV）
-		p := filepath.Join(dir, name)
-		if name != "report.html" {
-			p = filepath.Join(dir, "pivot", name)
-		}
-		if err := os.WriteFile(p, []byte(name), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(file, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
 	}
-	files := collectOutputFiles(dir)
-	if len(files) != 2 || files[0].Kind != "html" || files[1].Kind != "csv" || files[1].Count != 1 {
-		t.Fatalf("unexpected output files: %+v", files)
+	other := app.bundlePathFor("456")
+	if err := os.MkdirAll(filepath.Dir(other), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(other, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.selectProfile("456"); err != nil {
+		t.Fatal(err)
+	}
+	app.applyFetchEvent(map[string]any{"type": "done", "roleid": "123", "records": 1})
+	out, err := app.archiveOutput(time.Now(), app.snapshot().Run.BundleRole, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(out.Dir)
+	if err != nil || len(entries) != 3 || len(out.Files) != 3 {
+		t.Fatalf("unexpected archive: %v %v", entries, err)
+	}
+	for _, name := range []string{"yyj-jubeat-123.json", "运行日志.txt", "说明.txt"} {
+		if !fileExists(filepath.Join(out.Dir, name)) {
+			t.Fatal(name)
+		}
 	}
 }
 
 func TestArchiveReadmeIncludesVersion(t *testing.T) {
-	dir := t.TempDir()
-	app := &App{dataRoot: dir, stateDir: dir}
-	if text := readmeText(app, nil, time.Time{}); !strings.Contains(text, "工具版本：v"+buildVersion) {
+	if text := readmeText(nil, time.Time{}); !strings.Contains(text, "工具版本：v"+buildVersion) {
 		t.Fatal("version missing from archive readme")
+	}
+}
+
+func TestTruncatedEventDoesNotLogRecords(t *testing.T) {
+	a := &App{}
+	a.handleNodeLine(`@@YYJ@@{"type":"done","merged":{"records":[{"id":"private"`, a.applyFetchEvent)
+	if strings.Contains(formatLogs(a.snapshot().Logs), "private") {
+		t.Fatal("raw records in logs")
 	}
 }

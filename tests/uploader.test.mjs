@@ -339,3 +339,121 @@ test('prepareAvatarUpload：合规 PNG 原样上传，不合规的用系统工�
     }
   });
 });
+
+// ---------------------------------------------------------------- 新版单文件 bundle / 多角色
+
+import { splitRecordBatches } from '../lib/uploader.mjs';
+import { buildPlayerSnapshot } from '../lib/bundle.mjs';
+
+function specRec(over = {}) {
+  return { id: '12345678901234567890', t: 1797811200, sid: '40000045', d: 3, lv: 10.5, sc: 982345, g: 8, rate: 98.4, title: '示例歌曲', artist: '示例艺术家', ...over };
+}
+
+function writeProfileBundle(stateDir, roleid, { name, records, avatar = true, fetchedAt = '2026-12-20T12:00:00Z' }) {
+  const dir = path.join(stateDir, 'profiles', 'wahlap', roleid);
+  fs.mkdirSync(dir, { recursive: true });
+  const bundle = {
+    format: 'yyj-jubeat-bundle', version: 1, source: 'wahlap', roleid,
+    fetchedAt, exportedAt: fetchedAt,
+    player: buildPlayerSnapshot({ name, lv: 54, rating: 5300.9 }, fetchedAt),
+    ...(avatar ? { avatarPngBase64: PNG_1X1.toString('base64') } : {}),
+    records,
+  };
+  fs.writeFileSync(path.join(dir, 'yyj-jubeat-' + roleid + '.json'), JSON.stringify(bundle));
+  return path.join(dir, 'yyj-jubeat-' + roleid + '.json');
+}
+
+test('uploadSnapshot：自动读取 active 角色的单文件 bundle，拆成 records/player/avatar 上传', async () => {
+  await withDir(async (dir) => {
+    writeProfileBundle(dir, '1001', { name: 'Alice', records: [specRec(), specRec({ id: '12345678901234567891', sc: 0, g: 1, rate: 0 })] });
+    fs.writeFileSync(path.join(dir, 'profiles', 'wahlap', 'active.json'), JSON.stringify({ source: 'wahlap', roleid: '1001' }));
+    const calls = [];
+    const res = await uploadSnapshot({
+      stateDir: dir, token: TOKEN, log: () => {},
+      request: async (req) => {
+        calls.push(req);
+        if (req.filename === 'records.json') {
+          const arr = JSON.parse(req.body.toString('utf8'));
+          assert.equal(arr.length, 2);
+          return { status: 200, headers: {}, json: { added: arr.length, duplicates: 0, changed: false } };
+        }
+        return { status: 200, headers: {}, json: { saved: true } };
+      },
+    });
+    assert.deepEqual(calls.map((c) => c.filename), ['records.json', 'player.json', 'avatar.png']);
+    assert.deepEqual(JSON.parse(calls[1].body.toString()).normalized, { name: 'Alice', lv: 54, rating: 5300.9 });
+    assert.equal(JSON.parse(calls[1].body.toString()).fetchedAt, '2026-12-20T12:00:00.000Z');
+    assert.deepEqual(calls[2].body, PNG_1X1);
+    assert.equal(res.roleid, '1001');
+    assert.match(res.summary, /records\.json：新增 2 条/);
+  });
+});
+
+test('多玩家隔离：两个角色的 bundle 互不覆盖，按 active / roleid 选择上传对应玩家', async () => {
+  await withDir(async (dir) => {
+    writeProfileBundle(dir, '1001', { name: 'Alice', records: [specRec({ id: '1', sid: 'alice' })] });
+    writeProfileBundle(dir, '2002', { name: 'Bob', records: [specRec({ id: '2', sid: 'bob' })] });
+    const activeFile = path.join(dir, 'profiles', 'wahlap', 'active.json');
+    fs.writeFileSync(activeFile, JSON.stringify({ source: 'wahlap', roleid: '1001' }));
+
+    const sent = [];
+    const request = async (req) => {
+      if (req.filename === 'records.json') sent.push(JSON.parse(req.body.toString()).map((r) => r.sid));
+      return { status: 200, headers: {}, json: req.filename === 'records.json' ? { added: 1, duplicates: 0, changed: false } : { saved: true } };
+    };
+    const r1 = await uploadSnapshot({ stateDir: dir, token: TOKEN, request, log: () => {} });
+    assert.equal(r1.roleid, '1001');
+    const r2 = await uploadSnapshot({ stateDir: dir, token: TOKEN, request, roleid: '2002', log: () => {} });
+    assert.equal(r2.roleid, '2002');
+    assert.deepEqual(sent, [['alice'], ['bob']]);
+    // 切换 active 后默认上传 Bob，Alice 的 bundle 仍完好
+    fs.writeFileSync(activeFile, JSON.stringify({ source: 'wahlap', roleid: '2002' }));
+    const r3 = await uploadSnapshot({ stateDir: dir, token: TOKEN, request, log: () => {} });
+    assert.equal(r3.roleid, '2002');
+    const alice = JSON.parse(fs.readFileSync(path.join(dir, 'profiles', 'wahlap', '1001', 'yyj-jubeat-1001.json'), 'utf8'));
+    assert.equal(alice.records[0].sid, 'alice');
+  });
+});
+
+test('uploadSnapshot：bundle 内容不合格时一条网络请求都不发', async () => {
+  await withDir(async (dir) => {
+    writeProfileBundle(dir, '1001', { name: 'Alice', records: [specRec({ g: 1 })] }); // g 与 sc 不符
+    fs.writeFileSync(path.join(dir, 'profiles', 'wahlap', 'active.json'), JSON.stringify({ source: 'wahlap', roleid: '1001' }));
+    let calls = 0;
+    await assert.rejects(
+      uploadSnapshot({ stateDir: dir, token: TOKEN, log: () => {}, request: async () => { calls++; return { status: 200, json: {} }; } }),
+      /数据包格式\/内容检查失败.*g 必须与 sc/,
+    );
+    assert.equal(calls, 0);
+  });
+});
+
+test('splitRecordBatches：超过 50000 条自动分批，每批不超条数上限', () => {
+  const rows = Array.from({ length: 50001 }, (_, i) => ({ id: String(i), t: 1 }));
+  const batches = splitRecordBatches(rows);
+  assert.equal(batches.length, 2);
+  assert.equal(JSON.parse(batches[0].toString()).length, 50000);
+  assert.equal(JSON.parse(batches[1].toString()).length, 1);
+  assert.throws(() => splitRecordBatches([{ id: '1', pad: 'x'.repeat(128 * 1024) }]), /超过 128 KiB/);
+});
+
+test('uploadSnapshot：records 超过 50000 条时自动分两批上传并汇总', async () => {
+  await withDir(async (dir) => {
+    const rows = Array.from({ length: 50001 }, (_, i) => ({ id: String(i), t: 1, sid: 's', d: 1, lv: 1, sc: 0, g: 1, rate: 0 }));
+    writeProfileBundle(dir, '1001', { name: 'Alice', records: rows, avatar: false });
+    const calls = [];
+    const res = await uploadSnapshot({
+      stateDir: dir, token: TOKEN, log: () => {},
+      request: async (req) => {
+        calls.push(req.filename);
+        if (req.filename === 'records.json') {
+          const n = JSON.parse(req.body.toString()).length;
+          return { status: 200, headers: {}, json: { added: n, duplicates: 0, changed: false } };
+        }
+        return { status: 200, headers: {}, json: { saved: true } };
+      },
+    });
+    assert.deepEqual(calls, ['records.json', 'records.json', 'player.json']);
+    assert.match(res.summary, /新增 50001 条.*分 2 批/);
+  });
+});

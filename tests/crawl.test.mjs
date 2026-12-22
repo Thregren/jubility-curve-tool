@@ -689,10 +689,35 @@ test('rate gate：连续限流会把间隔拉开（rate 事件带 from/to）', a
 
 // ---------------------------------------------------------------- --library 参数形状（照截包抄）
 
-test('fetchLibrary 的 music_info 请求形状：isHard/isCol/page_size=10/filterType', async () => {
-  // 直接用假 api 调 fetchLibrary 太重（它读真文件），这里只校验「构造出来的 payload」
-  const src = await import('node:fs').then((fs) => fs.readFileSync('fetch.mjs', 'utf8'));
-  assert.match(src, /const payload = \{ isHard: 0, isCol: 0, diff, page, page_size: pageSize/, 'music_info 载荷要带 isHard/isCol');
-  assert.match(src, /const pageSize = 10;/, 'page_size 必须是 10（50 会被服务端回“走丢了”）');
-  assert.match(src, /filterType: g\.version != null \? 2 : 0/, '按版本分组时要 filterType=2');
+test('本地补充曲库只含曲目信息，打包时包含此文件', async () => {
+  const { readFileSync } = await import('node:fs');
+  const catalog = JSON.parse(readFileSync('data/songs-meta.auto.json', 'utf8'));
+  assert.ok(Object.keys(catalog.items).length > 0);
+  for (const row of Object.values(catalog.items)) {
+    assert.deepEqual(Object.keys(row).sort(), ['artist', 'gen', 'title']);
+  }
+  for (const script of ['desktop/build.mjs', 'scripts/package.mjs']) {
+    assert.match(readFileSync(script, 'utf8'), /'songs-meta.auto.json'/);
+  }
+});
+
+test('rate gate：并发限流响应同一波只退避一次，不会 4 连乘把 7/s 压到 1.3/s', async () => {
+  const { fetchDetails } = await import('../lib/crawl.mjs');
+  const events = [];
+  const log = { event: (t, d) => { if (t === 'rate') events.push(d); }, line: () => {}, ttyBar: () => {} };
+  const records = Array.from({ length: 8 }, (_, i) => ({ id: i, playTime: 1000 + i, songId: '1', diff: 1 }));
+  const out = await fetchDetails({
+    api: async () => ({ ok: false, message: '请求太快了，请稍后再试~' }),
+    records, concurrency: 8, rate: 10, maxAttempts: 1, retryDelayMs: 0, log,
+  });
+  assert.equal(events.length, 1, '同一波限流只能触发一次间隔调整');
+  assert.equal(out.stats.rateLimitHits, 8);
+  assert.equal(out.stats.finalRatePerSec, 6.3, '只从 10/s 退到 6.3/s，不应连续乘到 1.3/s');
+});
+
+test('fetch.mjs：HTTP 429/503 会转成限流/繁忙响应交给统一退避', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync('fetch.mjs', 'utf8');
+  assert.match(src, /r\.status === 429\) return \{ ok: false, message: '请求太快了（HTTP 429）' \}/);
+  assert.match(src, /r\.status === 503\) return \{ ok: false, message: '服务繁忙（HTTP 503）' \}/);
 });

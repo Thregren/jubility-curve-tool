@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"io/fs"
 	"net/http"
-	"path/filepath"
 	"strings"
+	"time"
 )
 
 const sessionCookie = "yyj_session"
@@ -23,8 +23,8 @@ func (a *App) routes() http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("/api/state", a.handleState)
+	mux.HandleFunc("/api/bye", a.handleBye)
 	mux.HandleFunc("/api/action", a.handleActionHTTP)
-	mux.Handle("/asset/", a.auth(http.StripPrefix("/asset/", http.FileServer(http.Dir(filepath.Join(a.appDir, "out"))))))
 	return a.recoverer(mux)
 }
 
@@ -36,16 +36,6 @@ func (a *App) recoverer(next http.Handler) http.Handler {
 				http.Error(w, "internal error", http.StatusInternalServerError)
 			}
 		}()
-		next.ServeHTTP(w, r)
-	})
-}
-
-func (a *App) auth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !a.authorized(r) {
-			http.Error(w, "链接已失效，请重新打开程序", http.StatusForbidden)
-			return
-		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -81,7 +71,7 @@ func (a *App) handleIndex(w http.ResponseWriter, r *http.Request) {
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	body, err := fs.ReadFile(webFS, "web/index.html")
+	body, err := fs.ReadFile(webFS, uiAsset("index.html"))
 	if err != nil {
 		http.Error(w, "界面文件缺失", http.StatusInternalServerError)
 		return
@@ -95,7 +85,7 @@ func (a *App) handleStatic(name, ctype string) http.HandlerFunc {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		body, err := fs.ReadFile(webFS, "web/"+name)
+		body, err := fs.ReadFile(webFS, uiAsset(name))
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -127,10 +117,24 @@ func (a *App) handleActionHTTP(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Action string `json:"action"`
 		Token  string `json:"token"`
+		Roleid string `json:"roleid"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "请求格式不对")
+		return
+	}
+	if req.Action == "qr-restart" {
+		if err := a.ensureIdle(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := a.restartQR(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		a.touch()
+		writeJSON(w, map[string]any{"ok": true, "state": a.snapshot()})
 		return
 	}
 	if req.Action == "save-upload-token" {
@@ -148,11 +152,37 @@ func (a *App) handleActionHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": true, "state": a.snapshot()})
 		return
 	}
+	if req.Action == "select-profile" {
+		if err := a.ensureIdle(); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := a.selectProfile(req.Roleid); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		a.refreshLocalUploadInfo()
+		a.mu.Lock()
+		roleid := a.state.Upload.ActiveRoleid
+		a.mu.Unlock()
+		if roleid != "" {
+			a.setState(func(s *State) {
+				s.Upload.Message = "已切换到玩家 " + s.Upload.ActiveName + "（角色 " + roleid + "）"
+			})
+		}
+		a.logf("info", "已切换当前玩家数据包：%s", roleid)
+		a.touch()
+		writeJSON(w, map[string]any{"ok": true, "state": a.snapshot()})
+		return
+	}
 	if err := a.handleAction(req.Action); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	a.touch()
+	// 退出动作自己会安排退出计时；这里不能再 touch()，否则会把刚设的退出计时取消掉
+	if req.Action != "quit" {
+		a.touch()
+	}
 	writeJSON(w, map[string]any{"ok": true, "state": a.snapshot()})
 }
 
@@ -167,4 +197,20 @@ func writeError(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": msg})
+}
+
+// handleBye：界面窗口关闭时由 navigator.sendBeacon 调用（带会话 Cookie）。
+// 延迟几秒退出，刷新页面时新的 /api/state 轮询会通过 touch() 取消这个退出计时；
+// 真正关窗则主循环收尾，取消任务、还原代理并杀掉所有子进程。
+func (a *App) handleBye(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if !a.authorized(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+	a.requestQuitSoon(3*time.Second, "界面窗口已关闭")
+	w.WriteHeader(http.StatusNoContent)
 }

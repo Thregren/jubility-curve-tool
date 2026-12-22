@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRetryRejectedWhileJobRunning(t *testing.T) {
@@ -139,5 +142,131 @@ func TestRefreshLocalUploadInfoDetectsExistingSnapshot(t *testing.T) {
 	defer app.mu.Unlock()
 	if !app.state.Upload.HasData || app.state.Upload.HasPlayer || !app.state.Upload.HasAvatar {
 		t.Fatalf("existing snapshot not detected: %+v", app.state.Upload)
+	}
+}
+
+func TestProfileIsolationHelpers(t *testing.T) {
+	root := t.TempDir()
+	app := &App{stateDir: root}
+	for _, id := range []string{"1001", "2002"} {
+		dir := filepath.Join(root, "profiles", "wahlap", id)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "yyj-jubeat-"+id+".json"), []byte(`{"format":"yyj-jubeat-bundle"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		name := "Alice"
+		if id == "2002" {
+			name = "Bob"
+		}
+		st := `{"playerName":"` + name + `","records":` + id + `,"updatedAt":"2026-12-22T00:00:00Z"}`
+		if err := os.WriteFile(filepath.Join(dir, "state.json"), []byte(st), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 没有 active.json 且有多个角色：不猜
+	if got := app.activeRoleid(); got != "" {
+		t.Fatalf("multiple profiles without active pointer should not guess, got %q", got)
+	}
+	if err := app.selectProfile("2002"); err != nil {
+		t.Fatal(err)
+	}
+	if got := app.activeRoleid(); got != "2002" {
+		t.Fatalf("activeRoleid=%q want 2002", got)
+	}
+	if got := app.activeBundlePath(); !strings.HasSuffix(got, filepath.Join("2002", "yyj-jubeat-2002.json")) {
+		t.Fatalf("activeBundlePath=%q", got)
+	}
+	choices := app.profileChoices()
+	if len(choices) != 2 || choices[0].Records+choices[1].Records != 3003 {
+		t.Fatalf("choices=%+v", choices)
+	}
+	if err := app.selectProfile("../1001"); err == nil {
+		t.Fatal("invalid roleid should be rejected")
+	}
+	if err := app.selectProfile("9999"); err == nil {
+		t.Fatal("missing bundle should be rejected")
+	}
+}
+
+func TestWindowCloseQuitTimerCanBeCancelledByHeartbeat(t *testing.T) {
+	app := &App{quitCh: make(chan struct{})}
+	app.requestQuitSoon(80*time.Millisecond, "测试关窗")
+	time.Sleep(20 * time.Millisecond)
+	app.touch() // 模拟刷新页面后的新心跳：应取消退出计时
+	select {
+	case <-app.quitCh:
+		t.Fatal("touch() did not cancel pending quit")
+	case <-time.After(150 * time.Millisecond):
+	}
+	app.requestQuitSoon(30*time.Millisecond, "测试关窗")
+	select {
+	case <-app.quitCh:
+	case <-time.After(time.Second):
+		t.Fatal("quit was not signaled after window close")
+	}
+	// 再次触发不会重复关闭 channel/阻塞
+	app.requestQuitSoon(10*time.Millisecond, "重复")
+	app.signalQuit()
+}
+
+func TestByeEndpointAuthAndJobDone(t *testing.T) {
+	app := &App{session: "sess-test", quitCh: make(chan struct{})}
+	req := httptest.NewRequest(http.MethodPost, "/api/bye", nil)
+	rec := httptest.NewRecorder()
+	app.handleBye(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("unauthorized bye status=%d", rec.Code)
+	}
+	req = httptest.NewRequest(http.MethodPost, "/api/bye", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: "sess-test"})
+	rec = httptest.NewRecorder()
+	app.handleBye(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("authorized bye status=%d", rec.Code)
+	}
+	app.touch() // 取消 3 秒退出计时，避免影响测试进程
+	// endJob 必须关闭 done，shutdown 才能等到子进程清理完成
+	ctx, j, err := app.beginJob("x")
+	if err != nil || ctx == nil {
+		t.Fatalf("beginJob: %v", err)
+	}
+	app.endJob(j)
+	select {
+	case <-j.done:
+	case <-time.After(time.Second):
+		t.Fatal("endJob did not close job.done")
+	}
+}
+
+func TestQRAssetSelectionAndEnvFile(t *testing.T) {
+	old := appMode
+	defer func() { appMode = old }()
+	appMode = "standard"
+	if uiAsset("app.js") != "web/app.js" {
+		t.Fatalf("standard uiAsset=%q", uiAsset("app.js"))
+	}
+	appMode = "qr"
+	for _, name := range []string{"app.js", "style.css"} {
+		if uiAsset(name) != "web/"+name {
+			t.Fatalf("missing shared asset %s", name)
+		}
+	}
+	if uiAsset("index.html") != "web-qr/index.html" {
+		t.Fatalf("qr uiAsset=%q", uiAsset("index.html"))
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "x.env")
+	if err := os.WriteFile(p, []byte("# c\nA=1\nB = hello\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := readEnvFile(p)
+	if m["A"] != "1" || m["B"] != "hello" {
+		t.Fatalf("env=%v", m)
+	}
+	port, err := freeTCPPort()
+	if err != nil || port <= 0 || port > 65535 {
+		t.Fatalf("port=%d err=%v", port, err)
 	}
 }

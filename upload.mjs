@@ -16,6 +16,9 @@ import path from 'node:path';
 import { credentialStore, validateToken, UPLOAD_HOST } from './lib/credential-store.mjs';
 import { uploadSnapshot } from './lib/uploader.mjs';
 import { emit, PREFIX } from './lib/progress.mjs';
+import {
+  listProfiles, readActiveRoleid, profileDir, bundleName, readBundleFile, isValidRoleid,
+} from './lib/profile-store.mjs';
 
 const HERE = import.meta.dirname;
 let emittedError = '';
@@ -45,10 +48,12 @@ function printHelp() {
     '  --clear-token          清除已保存的上传令牌',
     '  --status-json          输出 @@YYJ@@ 前缀的令牌配置状态（GUI 用）',
     '  --state-dir <dir>      数据目录（默认 YYJ_STATE_DIR 或脚本旁的 data/）',
+    '  --profile <roleid>     选择要上传的玩家角色（默认 active.json 指向的最近角色）',
+    '  --list-profiles        列出本机已抓取的不同玩家数据包',
     '  --help, -h             显示帮助',
     '',
-    '将上传：records.json（必选）、player.json、头像（转成静态 PNG 后作为 avatar.png）。',
-    '原始文件会完整传到 ' + UPLOAD_HOST + '，服务端只保存支持的资料字段。',
+    '上传当前玩家角色的单文件数据包（玩家资料 + 游玩记录 + 可选头像），由工具拆分后发给现有接口。',
+    '不同玩家按 roleid 分别存放在 profiles/wahlap/<roleid>/ 下；用 --profile 选择，不会互相覆盖。',
     '顺序固定，遇到失败立即停止；网络超时与 502/503/504 会有限次数退避重试。',
   ].join('\n'));
   console.log('');
@@ -101,6 +106,18 @@ async function main() {
   if (sdIdx >= 0 && !argv[sdIdx + 1]) throw new Error('--state-dir 后面要跟目录');
   const stateDir = path.resolve(valueOf('--state-dir') || process.env.YYJ_STATE_DIR || path.join(HERE, 'data'));
 
+  if (has('--list-profiles')) {
+    const profiles = listProfiles(stateDir);
+    const active = readActiveRoleid(stateDir);
+    if (!profiles.length) { console.log('还没有已抓取的角色数据（' + path.join(stateDir, 'profiles', 'wahlap') + '）。'); return; }
+    console.log('本机已抓取的角色：');
+    for (const p of profiles) {
+      console.log('  ' + (p.roleid === active ? '* ' : '  ') + p.roleid + '  ' + (p.name || '（未取到昵称）') +
+        '  · ' + p.records + ' 局 / E ' + p.ePlays + ' / 0 分 ' + p.zeroPlays + '  · 更新 ' + (p.updatedAt || '?'));
+    }
+    return;
+  }
+
   if (has('--status-json')) {
     const status = { configured: false, backend: credentialStore.describe(), error: '' };
     try { status.configured = !!credentialStore.get(); } catch (e) { status.error = e.message; }
@@ -141,8 +158,31 @@ async function main() {
     return;
   }
 
+  // 选择玩家角色：--profile 指定，否则用 active.json；多角色且没有 active 时必须显式指定，绝不混用
+  const profiles = listProfiles(stateDir);
+  let roleid = valueOf('--profile') || '';
+  if (roleid) {
+    if (!isValidRoleid(roleid)) throw new Error('--profile 的 roleid 格式不对');
+    if (!fs.existsSync(path.join(profileDir(stateDir, roleid), bundleName(roleid)))) throw new Error('找不到角色 ' + roleid + ' 的数据包（可用 --list-profiles 查看）');
+  } else if (profiles.length) {
+    roleid = readActiveRoleid(stateDir) || '';
+    if (!roleid) throw new Error('本机有多个玩家数据包，请用 --profile <roleid> 指定要上传的角色（--list-profiles 查看）');
+  }
+  let bundleFile = null;
+  let bundle = null;
+  if (roleid) {
+    bundleFile = path.join(profileDir(stateDir, roleid), bundleName(roleid));
+    bundle = readBundleFile(bundleFile);
+    const pname = bundle && bundle.player && bundle.player.normalized ? bundle.player.normalized.name : '';
+    console.log('上传角色：' + roleid + (pname ? '（' + pname + '）' : '') + ' · 数据包 ' + bundleFile);
+  } else if (!fs.existsSync(path.join(stateDir, 'records.json'))) {
+    throw new Error('还没有可上传的数据：请先抓取一次（' + stateDir + '）');
+  }
+
   const res = await uploadSnapshot({
     stateDir,
+    roleid: roleid || undefined,
+    bundleFile: bundleFile || undefined,
     token,
     log: (line) => console.log(line),
     onEvent: (event, data) => {

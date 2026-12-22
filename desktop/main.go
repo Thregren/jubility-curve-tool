@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -24,13 +25,21 @@ import (
 	"time"
 )
 
-//go:embed web
+//go:embed web web-qr
 var webFS embed.FS
 
 var (
 	buildVersion = "dev"
 	buildStamp   = ""
+	appMode      = "standard" // 构建时用 -X main.appMode=qr 打「一打开就是二维码」的版本
 )
+
+func uiAsset(name string) string {
+	if appMode == "qr" && name == "index.html" {
+		return "web-qr/" + name
+	}
+	return "web/" + name
+}
 
 type options struct {
 	outputDir  string
@@ -42,7 +51,7 @@ type options struct {
 
 func main() {
 	var opt options
-	flag.StringVar(&opt.outputDir, "output-dir", "", "产物根目录（默认在程序旁边）")
+	flag.StringVar(&opt.outputDir, "output-dir", "", "数据归档目录（默认在文稿/音游街抓取/归档）")
 	flag.BoolVar(&opt.noOpen, "no-open", false, "不自动打开界面窗口")
 	flag.BoolVar(&opt.serverOnly, "server-only", false, "只起本地服务，不打开窗口")
 	flag.BoolVar(&opt.keepAlive, "keep-alive", false, "界面关掉也不退出（调试用）")
@@ -123,6 +132,13 @@ func newApp(opt options) (*App, error) {
 		ServerTime: time.Now().UnixMilli(),
 		Logs:       []LogLine{},
 	}
+	if appMode == "qr" {
+		a.state.Stage = "qr"
+		a.state.Phase = "qr"
+		a.state.Substage = "正在启动本地扫码服务"
+		a.state.QR.Status = "starting"
+		a.state.QR.Message = "正在生成二维码…"
+	}
 	if err := os.MkdirAll(a.stateDir, 0o755); err != nil {
 		return nil, fmt.Errorf("无法创建运行数据目录 %s：%w", a.stateDir, err)
 	}
@@ -161,19 +177,32 @@ func (a *App) run(opt options) error {
 	}()
 	a.logf("info", "界面地址 %s", url)
 
-	// 先清扫上次被强杀留下的代理，再做环境检查。界面这时已经在转圈了。
-	go func() {
-		time.Sleep(250 * time.Millisecond)
-		a.initialCheck()
-	}()
+	// 标准版：先清扫上次被强杀留下的代理，再做环境检查；扫码版：启动 YYB sidecar 并显示首个二维码。
+	if appMode == "qr" {
+		go func() {
+			time.Sleep(200 * time.Millisecond)
+			a.startQRMode()
+		}()
+	} else {
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			a.initialCheck()
+		}()
+	}
 
 	if !opt.noOpen && !opt.serverOnly {
 		go func() {
 			time.Sleep(500 * time.Millisecond)
-			if !openAppWindow(url, filepath.Join(a.dataRoot, "browser-profile")) {
-				if !openURL(url) {
-					a.logf("warn", "没能自动打开浏览器，请手动访问：%s", url)
-				}
+			if cmd, ok := openAppWindow(url, filepath.Join(a.dataRoot, "browser-profile")); ok {
+				a.mu.Lock()
+				a.browserCmd = cmd
+				a.mu.Unlock()
+				a.logf("info", "界面窗口已启动（PID %d）", cmd.Process.Pid)
+				go a.watchBrowserWindow(cmd)
+			} else if !openURL(url) {
+				a.logf("warn", "没能自动打开浏览器，请手动访问：%s", url)
+			} else {
+				a.logf("info", "已用系统默认浏览器打开界面（关闭页面后后台会自动退出）")
 			}
 		}()
 	}
@@ -181,9 +210,12 @@ func (a *App) run(opt options) error {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 
-	idleTicker := time.NewTicker(30 * time.Second)
+	idleTicker := time.NewTicker(2 * time.Second)
 	defer idleTicker.Stop()
 	everSeen := false
+	// 页面可见时每 0.55–1.4 秒轮询一次，隐藏/最小化时 2.5 秒一次。
+	// 关窗后若 sendBeacon 丢失（浏览器崩溃/被强杀），15 秒没有心跳也判定窗口已关闭并退出。
+	const heartbeatTimeout = 15 * time.Second
 
 	for {
 		select {
@@ -191,33 +223,69 @@ func (a *App) run(opt options) error {
 			a.shutdown(srv)
 			return nil
 		case <-sig:
-			a.logf("info", "收到退出信号，正在还原系统设置")
+			a.logf("info", "收到退出信号，正在还原系统设置并关闭后台进程")
 			a.shutdown(srv)
 			return nil
 		case <-idleTicker.C:
 			a.mu.Lock()
 			fresh := time.Since(a.lastSeen)
-			busy := a.state.Busy
 			seen := a.lastSeen.After(a.started)
 			a.mu.Unlock()
 			if seen {
 				everSeen = true
 			}
-			if opt.keepAlive {
+			if opt.keepAlive || opt.serverOnly {
 				continue
 			}
-			// 从没打开过界面：给 8 分钟；打开过又关掉：空闲 20 分钟退出。
+			// 从没打开过界面：给 8 分钟；打开过又断开：15 秒内没有心跳就退出（不论是否正在抓取）。
 			if !everSeen && time.Since(a.started) > 8*time.Minute {
 				a.logf("info", "界面一直没有打开，退出")
 				a.shutdown(srv)
 				return nil
 			}
-			if everSeen && !busy && fresh > 20*time.Minute {
-				a.logf("info", "界面已关闭且空闲，退出")
+			if everSeen && fresh > heartbeatTimeout {
+				a.logf("info", "界面已关闭（超过 %d 秒没有页面心跳），正在退出并关闭后台进程", int(heartbeatTimeout.Seconds()))
 				a.shutdown(srv)
 				return nil
 			}
 		}
+	}
+}
+
+// watchBrowserWindow 看管由本程序启动的 Chromium app 窗口进程。
+// 关闭窗口后 Chromium 主进程通常随之退出；若它被移交给已有浏览器进程而立即退出，
+// 页面心跳仍在，后续由 /api/bye 或心跳超时负责退出，不会误杀。
+func (a *App) watchBrowserWindow(cmd *exec.Cmd) {
+	_ = cmd.Wait()
+	a.mu.Lock()
+	wasCurrent := a.browserCmd == cmd
+	if wasCurrent {
+		a.browserCmd = nil
+	}
+	quitting := a.quitting || a.quitSignaled
+	a.mu.Unlock()
+	if !wasCurrent || quitting {
+		return
+	}
+	time.Sleep(2 * time.Second)
+	a.mu.Lock()
+	seen := a.lastSeen.After(a.started)
+	fresh := seen && time.Since(a.lastSeen) < 2500*time.Millisecond
+	quitting = a.quitting || a.quitSignaled
+	a.mu.Unlock()
+	if fresh || quitting {
+		return
+	}
+	a.requestQuitSoon(0, "界面窗口已关闭")
+}
+
+func (a *App) killBrowser() {
+	a.mu.Lock()
+	cmd := a.browserCmd
+	a.browserCmd = nil
+	a.mu.Unlock()
+	if cmd != nil && cmd.Process != nil {
+		killTree(cmd)
 	}
 }
 
@@ -229,17 +297,43 @@ func (a *App) shutdown(srv *http.Server) {
 	}
 	a.quitting = true
 	cancelJob := context.CancelFunc(nil)
+	var jobDone <-chan struct{}
 	if a.job != nil {
 		cancelJob = a.job.cancel
+		jobDone = a.job.done
 	}
+	browser := a.browserCmd
+	a.browserCmd = nil
 	a.mu.Unlock()
+
+	// 1) 取消当前任务（fetch/上传/渲染等 Node 子进程），等它退出；超时则直接杀进程树
 	if cancelJob != nil {
 		cancelJob()
 	}
-	// fetch.mjs 自己会还原；这里再兜一次，防止子进程被强杀。
-	a.restoreProxy(20 * time.Second)
+	if jobDone != nil {
+		select {
+		case <-jobDone:
+		case <-time.After(4 * time.Second):
+			a.killChildren()
+			select {
+			case <-jobDone:
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
+	a.killChildren()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// 2) 结束本程序启动的界面窗口进程树（即使窗口已关，后台常驻的浏览器子进程也一并清掉）
+	if browser != nil && browser.Process != nil {
+		killTree(browser)
+	}
+
+	// 3) 还原系统代理（单独起一个短命的 --restore 子进程，最多等 8 秒；超时会被 killTree）
+	a.restoreProxy(8 * time.Second)
+	a.killChildren()
+
+	// 4) 关闭本地服务、清理会话与日志
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(ctx)
 	a.removeSession()
@@ -285,47 +379,14 @@ func openLogFile(dataRoot string) *os.File {
 	return f
 }
 
-// chooseOutputRoot：程序旁边的「根目录」；.app 则取 .app 所在目录。
+// chooseOutputRoot：归档独立于安装目录，更新程序不会覆盖已导出的数据。
 func chooseOutputRoot() string {
 	if v := strings.TrimSpace(os.Getenv("YYJ_OUTPUT_DIR")); v != "" {
 		if abs, err := filepath.Abs(v); err == nil {
 			return abs
 		}
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		return filepath.Join(homeDir(), "Documents", "音游街抓取")
-	}
-	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = resolved
-	}
-	dir := filepath.Dir(exe)
-	// macOS .app：Contents/MacOS/xxx → .app 的上一级
-	if runtime.GOOS == "darwin" && filepath.Base(dir) == "MacOS" {
-		contents := filepath.Dir(dir)
-		bundle := filepath.Dir(contents)
-		if filepath.Base(contents) == "Contents" && strings.HasSuffix(bundle, ".app") {
-			dir = filepath.Dir(bundle)
-		}
-	}
-	if dir == "/Applications" || strings.HasPrefix(dir, "/Applications/") {
-		return filepath.Join(homeDir(), "Documents", "音游街抓取")
-	}
-	if dirWritable(dir) {
-		return dir
-	}
-	return filepath.Join(homeDir(), "Documents", "音游街抓取")
-}
-
-func dirWritable(dir string) bool {
-	f, err := os.CreateTemp(dir, ".yyj-write-*")
-	if err != nil {
-		return false
-	}
-	name := f.Name()
-	f.Close()
-	_ = os.Remove(name)
-	return true
+	return filepath.Join(homeDir(), "Documents", "音游街抓取", "归档")
 }
 
 func homeDir() string {

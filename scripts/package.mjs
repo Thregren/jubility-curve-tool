@@ -6,7 +6,7 @@
 //   node scripts/package.mjs --out dist           指定输出目录
 //
 // 包里有：代码 + lib/ + scripts/ + 内嵌 Node 运行时（可选）
-//        + 空 data/ out/ + 使用说明.txt。解压后双击 run.bat（Mac 双击 run.command）即可。
+//        + 曲库元数据 + 使用说明.txt。解压后双击 run.bat（Mac 双击 run.command）即可。
 //
 // 证书和私钥由目标机器首次使用时生成，不进分发包。
 import fs from 'node:fs';
@@ -68,7 +68,7 @@ try {
   fs.mkdirSync(stage, { recursive: true });
 
   // 1) 代码
-  const topFiles = ['fetch.mjs', 'chart.mjs', 'poster.mjs', 'report.mjs', 'covers.mjs', 'radar.mjs', 'meta.mjs',
+  const topFiles = ['fetch.mjs', 'meta.mjs',
     'capture.mjs',   // 截包找分类（rating_info / COMMON·PICK UP 榜单）
     'upload.mjs',    // 上传快照到谱面查看器 ub.thregren.world
     'README.md', '使用说明.md', 'run.command', 'run.bat', '.gitignore'];
@@ -79,10 +79,6 @@ try {
   fs.writeFileSync(path.join(stage, 'VERSION'), version + '\n');
   copyDir(path.join(HERE, 'lib'), path.join(stage, 'lib'));
   copyDir(path.join(HERE, 'scripts'), path.join(stage, 'scripts'));
-  // docs/ 里是口径与契约说明，出问题时要能对着查
-  if (fs.existsSync(path.join(HERE, 'docs'))) copyDir(path.join(HERE, 'docs'), path.join(stage, 'docs'));
-  // 内嵌字体：不带的话产物会回落系统字体（能跑，但换机器字形就变了）
-  if (fs.existsSync(path.join(HERE, 'assets'))) copyDir(path.join(HERE, 'assets'), path.join(stage, 'assets'));
 
   // 2) 运行时
   if (opt.runtime) {
@@ -100,9 +96,9 @@ try {
     log('  运行时 ' + opt.plat + '：' + (fs.statSync(path.join(destDir, isWin ? 'node.exe' : 'node')).size / 1048576).toFixed(0) + ' MB');
   }
 
-  // 3) 目录骨架 + 只带「不含个人数据」的两份元数据
-  for (const d of ['data', 'out', 'covers']) fs.mkdirSync(path.join(stage, d), { recursive: true });
-  for (const f of ['ids.txt', 'songs-meta.json']) {
+  // 3) 目录骨架 + 只带「不含个人数据」的曲库元数据
+  fs.mkdirSync(path.join(stage, 'data'), { recursive: true });
+  for (const f of ['ids.txt', 'songs-meta.json', 'songs-meta.auto.json']) {
     const src = path.join(HERE, 'data', f);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stage, 'data', f));
   }
@@ -149,7 +145,7 @@ with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
   log('');
   log('完成：' + zipPath + '（' + mb + ' MB）');
   if (opt.srcOnly) {
-    log('源码包：代码 + 字体 + README + 使用说明；不含运行时 / 证书 / 个人数据。');
+    log('源码包：代码 + 曲库元数据 + README + 使用说明；不含运行时 / 证书 / 个人数据。');
     log('目标机器需要 Node ≥ 20.11，或者先跑 node scripts/fetch-runtime.mjs 内置运行时。');
   } else {
     log('解压后运行 ' + (isWin ? 'run.bat' : 'run.command') + (opt.runtime ? '；已内置 Node.js。' : '；需安装 Node.js ≥ 20.11。'));
