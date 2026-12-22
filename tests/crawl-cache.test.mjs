@@ -72,6 +72,20 @@ test('crawlRecords：翻页中途 total_count 变化 → 抛错（数据不稳�
   );
 });
 
+test('crawlRecords：大月份超过旧 30 页上限也能完整翻完（5122 条 = 52 页）', async () => {
+  const all = Array.from({ length: 5122 }, (_, i) => ({ id: i + 1 }));
+  let requests = 0;
+  const api = async (action, p) => {
+    requests++;
+    return { ok: true, data: { total_count: all.length, list: all.slice((p.page - 1) * p.page_size, p.page * p.page_size) } };
+  };
+  const list = await crawlRecords({ api, months: ['202609'], sleepMs: 0 });
+  assert.equal(requests, 52);
+  assert.equal(list.length, 5122);
+  assert.equal(list[0].id, 1);
+  assert.equal(list[list.length - 1].id, 5122);
+});
+
 test('crawlRecords：超过 maxPages 仍未到 total → 抛错', async () => {
   const api = async (action, p) => ({ ok: true, data: { total_count: 10, list: [{ id: p.page }] } });
   await assert.rejects(
